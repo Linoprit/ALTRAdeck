@@ -135,12 +135,14 @@ pytest -v
 ```
 
 ## Backlog
-- New toolbar 'edit image' in line 92 and following.
-- Resize of 'save fxbuf' and 'open fxbuf' dialogs to 800x200.
+- NOP
+  
+## Done
 - Add list of recently opened files to 'File' menu entry.
 - Keep application related data in ~/.cache/ALTRAimagesuite in Linux. On Windows inside the users data.
-- Add a zoom slider in main-win with '+' and '-' buttons to zoom in or out. 
-- Add method to save current file. If the file was already saved in fxbuf-format, 
-  overwrite it. If not open the 'save fxbuf' dialog.
+- Add a zoom slider in main-win with additional '+' and '-' buttons to zoom in or out. 
+- New toolbar 'edit image', look at line 92 and following.
+- Resize of 'save fxbuf' and 'open fxbuf' dialogs to 800x200.
+- Add method to save current file. If the file was already saved in fxbuf-format, overwrite it. If not, open the 'save fxbuf' dialog.
 - when we open or save a file, keep last accessed directory and use it for the next file dialog.
 

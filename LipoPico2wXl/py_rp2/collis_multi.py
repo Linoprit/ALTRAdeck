@@ -89,6 +89,9 @@ def test_collision():
   my_canvas = create_canvas()
   _thread.start_new_thread(core2_task, (display, my_canvas))
 
+  print("frame,aabb_time_us,sta_time_us,ent_time_us,pix_time_us,"
+        "aabb_has_results,sta_has_results,ent_has_results,pix_has_results")
+
   for i in range(80):
     for j in range(5):
       bullet = my_canvas.get_content()[j+1]
@@ -116,17 +119,23 @@ def test_collision():
     end = ticks_us()
     pix_time = end - start
 
-    print(f"frame {i} ticks in us: aabb {aabb_time}, sta {sta_time}, ent {ent_time}, pix {pix_time}")  
+    aabb_has_results = int(len(aabb_collisions) > 0)
+    sta_has_results = int(len(sta_collisions) > 0)
+    ent_has_results = int(len(ent_collisions) > 0)
+    pix_has_results = int(len(pix_collisions) > 0)
+    print(f"{i},{aabb_time},{sta_time},{ent_time},{pix_time},"
+          f"{aabb_has_results},{sta_has_results},{ent_has_results},"
+          f"{pix_has_results}")
 
-    if aabb_collisions:
-      for sprite1, sprite2 in aabb_collisions:
-        print(f"aabb obj {sprite1.get_name()} with {sprite2.get_name()}")
-      for sprite1, sprite2 in sta_collisions:
-        print(f"sta obj {sprite1.get_name()} with {sprite2.get_name()}")
-      for sprite1, sprite2 in ent_collisions:
-        print(f"ent obj {sprite1.get_name()} with {sprite2.get_name()}")
-      for sprite1, sprite2 in pix_collisions:
-        print(f"pix obj {sprite1.get_name()} with {sprite2.get_name()}")
+    # if aabb_collisions:
+    #   for sprite1, sprite2 in aabb_collisions:
+    #     print(f"aabb obj {sprite1.get_name()} with {sprite2.get_name()}")
+    #   for sprite1, sprite2 in sta_collisions:
+    #     print(f"sta obj {sprite1.get_name()} with {sprite2.get_name()}")
+    #   for sprite1, sprite2 in ent_collisions:
+    #     print(f"ent obj {sprite1.get_name()} with {sprite2.get_name()}")
+    #   for sprite1, sprite2 in pix_collisions:
+    #     print(f"pix obj {sprite1.get_name()} with {sprite2.get_name()}")
     
     print_core2_msg()
     

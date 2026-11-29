@@ -3,7 +3,7 @@
 from common.cli_parser import parse_args
 from common.file_io import get_fxbuf_paths
 from common.logger import setup_logger
-from common.settings import SettingsManager
+from common.settings import SettingsManager, get_app_data_dir
 
 
 def test_cli_parser():
@@ -61,4 +61,18 @@ def test_fxbuf_overwrite_detection(tmp_path):
 
     assert os.path.exists(data_p)
     assert not os.path.exists(json_p)
+
+
+def test_get_app_data_dir_linux(monkeypatch):
+    monkeypatch.setattr("common.settings.sys.platform", "linux")
+    data_dir = get_app_data_dir()
+    assert data_dir.parts[-2:] == (".cache", "ALTRAimagesuite")
+
+
+def test_get_app_data_dir_windows(monkeypatch, tmp_path):
+    monkeypatch.setattr("common.settings.sys.platform", "win32")
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    data_dir = get_app_data_dir()
+    assert data_dir == tmp_path / "ALTRAimagesuite"
+
 

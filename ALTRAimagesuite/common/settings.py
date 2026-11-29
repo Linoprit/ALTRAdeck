@@ -2,8 +2,23 @@
 
 import json
 import os
+import sys
 from pathlib import Path
 from typing import Any, Dict
+
+
+def get_app_data_dir(app_name: str = "ALTRAimagesuite") -> Path:
+    """
+    Return the platform-specific directory for application-related data:
+    - Linux / POSIX: ~/.cache/ALTRAimagesuite
+    - Windows: %LOCALAPPDATA%\\ALTRAimagesuite (or %APPDATA%\\ALTRAimagesuite)
+    """
+    if sys.platform == "win32":
+        base = os.environ.get("LOCALAPPDATA") or os.environ.get("APPDATA")
+        if base:
+            return Path(base) / app_name
+        return Path.home() / "AppData" / "Local" / app_name
+    return Path.home() / ".cache" / app_name
 
 
 DEFAULT_SETTINGS: Dict[str, Any] = {
@@ -24,8 +39,7 @@ class SettingsManager:
 
     def __init__(self, config_path: str = ""):
         if not config_path:
-            home = Path.home()
-            config_dir = home / ".config" / "ALTRAimagesuite"
+            config_dir = get_app_data_dir()
             self.config_dir = config_dir
             self.config_path = config_dir / "settings.json"
         else:

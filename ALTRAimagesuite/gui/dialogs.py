@@ -103,7 +103,7 @@ class SaveFxbufDialog(wx.Dialog):
     """Dialog for saving fxbuf (.data + .json) with byte-order selection."""
 
     def __init__(self, parent: wx.Window, default_dir: str = "", default_name: str = "image", default_byteorder: str = "little"):
-        super().__init__(parent, title="Save fxbuf (ALTRAgraphix)", style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
+        super().__init__(parent, title="Save fxbuf (ALTRAgraphix)", size=(800, -1), style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
 
         vbox = wx.BoxSizer(wx.VERTICAL)
 
@@ -114,7 +114,7 @@ class SaveFxbufDialog(wx.Dialog):
         vbox.Add(info, 0, wx.ALL, 12)
 
         # File path picker
-        path_box = wx.StaticBox(self, label="Output Location", size=(800, 80))
+        path_box = wx.StaticBox(self, label="Output Location")
         path_sizer = wx.StaticBoxSizer(path_box, wx.VERTICAL)
 
         file_sizer = wx.BoxSizer(wx.HORIZONTAL)
@@ -154,6 +154,7 @@ class SaveFxbufDialog(wx.Dialog):
 
         self.SetSizer(vbox)
         vbox.Fit(self)
+        self.SetSize((800, self.GetSize().height))
         self.CenterOnParent()
 
         self.txt_path.Bind(wx.EVT_TEXT, self._on_text_change)
@@ -193,8 +194,9 @@ class SaveFxbufDialog(wx.Dialog):
 class OpenFxbufDialog(wx.Dialog):
     """Dialog for opening an fxbuf with byte-order specification."""
 
-    def __init__(self, parent: wx.Window, default_byteorder: str = "little"):
-        super().__init__(parent, title="Open fxbuf", style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
+    def __init__(self, parent: wx.Window, default_byteorder: str = "little", default_dir: str = ""):
+        super().__init__(parent, title="Open fxbuf", size=(800, -1), style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
+        self.default_dir = default_dir
 
         vbox = wx.BoxSizer(wx.VERTICAL)
 
@@ -212,7 +214,7 @@ class OpenFxbufDialog(wx.Dialog):
         vbox.Add(file_sizer, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 10)
 
         # Byte order selection
-        bo_box = wx.StaticBox(self, label="RGB565 Byte Order", size=(800, 80))
+        bo_box = wx.StaticBox(self, label="RGB565 Byte Order")
         bo_sizer = wx.StaticBoxSizer(bo_box, wx.VERTICAL)
 
         self.rb_little = wx.RadioButton(self, label="Little-Endian (ARM / RP2040 native)", style=wx.RB_GROUP)
@@ -232,12 +234,16 @@ class OpenFxbufDialog(wx.Dialog):
 
         self.SetSizer(vbox)
         vbox.Fit(self)
+        self.SetSize((800, self.GetSize().height))
         self.CenterOnParent()
 
     def _on_browse(self, event):
+        curr = self.txt_file.GetValue().strip()
+        default_dir = str(Path(curr).parent) if curr else self.default_dir
         with wx.FileDialog(
             self,
             message="Open fxbuf file",
+            defaultDir=default_dir,
             wildcard="fxbuf files (*.data;*.json)|*.data;*.json|All files (*.*)|*.*",
             style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST
         ) as dlg:

@@ -6,12 +6,13 @@ from PIL import Image
 import wx
 
 from app_parts.collis_box.collis_box_model import CollisBoxModel
+from app_parts.img_conversion.rotator import rotate_image_with_trans_color
 
 
 class CenterView(wx.ScrolledWindow):
     """
     Central scrollable viewport for displaying image, zooming, panning,
-    picking transparent color, cropping/cutting, and interactive collis-box polygon creation.
+    picking transparent color, cropping/cutting, rotating, and interactive collis-box polygon creation.
     """
 
     MODE_INSPECT = "inspect"
@@ -19,6 +20,7 @@ class CenterView(wx.ScrolledWindow):
     MODE_REMOVE = "remove"
     MODE_PICK_TRANS_COL = "pick_trans_col"
     MODE_CUT = "cut"
+    MODE_ROTATE = "rotate"
 
     def __init__(self, parent: wx.Window, collis_box_model: CollisBoxModel):
         super().__init__(parent, style=wx.VSCROLL | wx.HSCROLL | wx.NO_BORDER)
@@ -47,6 +49,16 @@ class CenterView(wx.ScrolledWindow):
         self._cut_drag_start_mouse = wx.Point(0, 0)
         self._cut_drag_start_rect: Optional[list] = None
 
+        # Rotation tool state
+        self.rotate_angle_deg: float = 0.0
+        self.rotate_trans_col: int = 0
+        self._rotating_drag: bool = False
+        self._rotate_start_mouse_angle: float = 0.0
+        self._rotate_start_angle_deg: float = 0.0
+        self._rotate_preview_bmp: Optional[wx.Bitmap] = None
+        self._rotate_preview_angle: Optional[float] = None
+        self._rotate_preview_zoom: Optional[float] = None
+
         # Pan state
         self._panning: bool = False
         self._pan_start_mouse = wx.Point(0, 0)
@@ -56,6 +68,8 @@ class CenterView(wx.ScrolledWindow):
         self.on_mouse_pos_change: Optional[Callable[[int, int], None]] = None
         self.on_point_selected: Optional[Callable[[int], None]] = None
         self.on_trans_col_picked: Optional[Callable[[int, int, Tuple[int, int, int], int], None]] = None
+        self.on_rotate_angle_changed: Optional[Callable[[float], None]] = None
+        self.on_zoom_changed: Optional[Callable[[float], None]] = None
 
         # Listen to model changes
         self.model.add_listener(self._on_model_changed)
@@ -119,6 +133,47 @@ class CenterView(wx.ScrolledWindow):
             return (int(self.cut_rect[0]), int(self.cut_rect[1]), int(self.cut_rect[2]), int(self.cut_rect[3]))
         return None
 
+    def start_rotate_mode(self, trans_col: int = 0) -> None:
+        """Activate rotate tool mode with live preview."""
+        self.mode = self.MODE_ROTATE
+        self.rotate_angle_deg = 0.0
+        self.rotate_trans_col = trans_col
+        self._rotating_drag = False
+        self._rotate_preview_bmp = None
+        self._rotate_preview_angle = None
+        self._update_cursor()
+        self.Refresh()
+
+    def end_rotate_mode(self) -> None:
+        """Deactivate rotate tool mode and clear preview state."""
+        self.mode = self.MODE_INSPECT
+        self.rotate_angle_deg = 0.0
+        self._rotating_drag = False
+        self._rotate_preview_bmp = None
+        self._rotate_preview_angle = None
+        if self.HasCapture():
+            self.ReleaseMouse()
+        self._update_cursor()
+        self.Refresh()
+
+    def set_rotate_angle(self, angle_deg: float) -> None:
+        """Set rotation angle in degrees and refresh live preview."""
+        self.rotate_angle_deg = angle_deg
+        self._rotate_preview_bmp = None
+        self.Refresh()
+
+    def _mouse_angle_from_center(self, pt: wx.Point) -> float:
+        """Compute CCW angle in degrees from image center to mouse position."""
+        if not self.pil_image:
+            return 0.0
+        iw, ih = self.pil_image.size
+        cx, cy = self.image_to_doc_coords(iw / 2.0, ih / 2.0, center_in_pixel=False)
+        vs_x, vs_y = self.GetViewStart()
+        ppu_x, ppu_y = self.GetScrollPixelsPerUnit()
+        mx = vs_x * ppu_x + pt.x
+        my = vs_y * ppu_y + pt.y
+        return math.degrees(math.atan2(-(my - cy), mx - cx))
+
     def _hit_test_cut_frame(self, pt: wx.Point) -> str:
         """Determine which part of crop frame is under mouse."""
         if not self.cut_rect or not self.pil_image:
@@ -167,6 +222,8 @@ class CenterView(wx.ScrolledWindow):
         self._cached_bitmap = None
         if reset_zoom or self.zoom <= 0:
             self.zoom = 1.0
+            if self.on_zoom_changed:
+                self.on_zoom_changed(self.zoom)
         self._update_virtual_size()
         self.Refresh()
 
@@ -201,6 +258,9 @@ class CenterView(wx.ScrolledWindow):
                 self._update_virtual_size()
         else:
             self._update_virtual_size()
+
+        if self.on_zoom_changed:
+            self.on_zoom_changed(self.zoom)
 
         self.Refresh()
 
@@ -313,6 +373,10 @@ class CenterView(wx.ScrolledWindow):
                 self.SetCursor(wx.Cursor(wx.CURSOR_CROSS))
             return
 
+        if self.mode == self.MODE_ROTATE:
+            self.SetCursor(wx.Cursor(wx.CURSOR_HAND if not self._rotating_drag else wx.CURSOR_SIZING))
+            return
+
         if self.mode == self.MODE_PICK_TRANS_COL:
             self.SetCursor(wx.Cursor(wx.CURSOR_CROSS))
         elif self.dragging_point_idx >= 0:
@@ -394,7 +458,21 @@ class CenterView(wx.ScrolledWindow):
             self.Refresh()
             return
 
+        # Mode: Rotate Image
+        if self.mode == self.MODE_ROTATE:
+            self._rotating_drag = True
+            self._rotate_start_mouse_angle = self._mouse_angle_from_center(pt)
+            self._rotate_start_angle_deg = self.rotate_angle_deg
+            if not self.HasCapture():
+                self.CaptureMouse()
+            self._update_cursor()
+            return
+
         # Mode: Pick Transparent Color
+        if self.mode == self.MODE_ROTATE:
+            self.SetCursor(wx.Cursor(wx.CURSOR_HAND if not self._rotating_drag else wx.CURSOR_SIZING))
+            return
+
         if self.mode == self.MODE_PICK_TRANS_COL:
             if 0 <= ix < iw and 0 <= iy < ih:
                 r, g, b = self.pil_image.getpixel((ix, iy))[:3]
@@ -445,6 +523,14 @@ class CenterView(wx.ScrolledWindow):
                 return
 
     def _on_left_up(self, event: wx.MouseEvent):
+        if self.mode == self.MODE_ROTATE:
+            if self._rotating_drag:
+                self._rotating_drag = False
+                if self.HasCapture():
+                    self.ReleaseMouse()
+                self._update_cursor()
+            return
+
         if self.mode == self.MODE_CUT:
             if self._cut_drag_part:
                 self._cut_drag_part = None
@@ -501,6 +587,26 @@ class CenterView(wx.ScrolledWindow):
         if 0 <= ix < iw and 0 <= iy < ih:
             if self.on_mouse_pos_change:
                 self.on_mouse_pos_change(ix, iy)
+
+        # Handle rotation dragging
+        if self.mode == self.MODE_ROTATE:
+            if event.LeftIsDown() and self._rotating_drag:
+                cur_mouse_angle = self._mouse_angle_from_center(pt)
+                delta = cur_mouse_angle - self._rotate_start_mouse_angle
+                # Normalize delta to [-180, 180]
+                delta = (delta + 180.0) % 360.0 - 180.0
+                new_angle = round(self._rotate_start_angle_deg + delta, 1)
+                # Keep within (-180, 180]
+                if new_angle > 180.0:
+                    new_angle -= 360.0
+                elif new_angle <= -180.0:
+                    new_angle += 360.0
+                self.rotate_angle_deg = new_angle
+                self._rotate_preview_bmp = None
+                self.Refresh()
+                if self.on_rotate_angle_changed:
+                    self.on_rotate_angle_changed(new_angle)
+            return
 
         # Handle cutting mode dragging & hovering
         if self.mode == self.MODE_CUT:
@@ -623,6 +729,40 @@ class CenterView(wx.ScrolledWindow):
         self._cached_zoom = self.zoom
         return self._cached_bitmap
 
+    def _get_rotate_preview_bitmap(self) -> Tuple[Optional[wx.Bitmap], int, int]:
+        """Return cached rotated preview bitmap and its unzoomed pixel dimensions."""
+        if not self.pil_image:
+            return None, 0, 0
+
+        if (
+            self._rotate_preview_bmp is not None
+            and self._rotate_preview_angle == self.rotate_angle_deg
+            and self._rotate_preview_zoom is not None
+            and abs(self._rotate_preview_zoom - self.zoom) < 1e-4
+        ):
+            return self._rotate_preview_bmp, self._rotate_preview_w, self._rotate_preview_h
+
+        rot_pil = rotate_image_with_trans_color(
+            self.pil_image, self.rotate_angle_deg, trans_col=self.rotate_trans_col
+        )
+        rw, rh = rot_pil.size
+        dw = max(1, int(round(rw * self.zoom)))
+        dh = max(1, int(round(rh * self.zoom)))
+
+        if self.zoom >= 1.0:
+            resized_pil = rot_pil.resize((dw, dh), resample=Image.Resampling.NEAREST)
+        else:
+            resized_pil = rot_pil.resize((dw, dh), resample=Image.Resampling.BILINEAR)
+
+        wx_img = wx.Image(dw, dh)
+        wx_img.SetData(resized_pil.convert("RGB").tobytes())
+        self._rotate_preview_bmp = wx.Bitmap(wx_img)
+        self._rotate_preview_angle = self.rotate_angle_deg
+        self._rotate_preview_zoom = self.zoom
+        self._rotate_preview_w = rw
+        self._rotate_preview_h = rh
+        return self._rotate_preview_bmp, rw, rh
+
     def _on_paint(self, event):
         dc = wx.AutoBufferedPaintDC(self)
         self.DoPrepareDC(dc)
@@ -639,6 +779,34 @@ class CenterView(wx.ScrolledWindow):
             return
 
         ox, oy = self._get_image_draw_offset()
+
+        if self.mode == self.MODE_ROTATE:
+            bmp, rw, rh = self._get_rotate_preview_bitmap()
+            if bmp:
+                iw, ih = self.pil_image.size
+                cx = ox + int(round(iw * self.zoom)) // 2
+                cy = oy + int(round(ih * self.zoom)) // 2
+                rx = cx - bmp.GetWidth() // 2
+                ry = cy - bmp.GetHeight() // 2
+                dc.DrawBitmap(bmp, rx, ry, True)
+
+                dc.SetPen(wx.Pen(wx.Colour(0, 220, 255), 1, wx.PENSTYLE_DOT))
+                dc.SetBrush(wx.Brush(wx.Colour(0, 0, 0), wx.BRUSHSTYLE_TRANSPARENT))
+                dc.DrawRectangle(rx - 1, ry - 1, bmp.GetWidth() + 2, bmp.GetHeight() + 2)
+
+                # Angle & size badge
+                badge_text = f"{self.rotate_angle_deg:.1f}° ({rw} × {rh} px)"
+                font = wx.Font(9, wx.FONTFAMILY_DEFAULT, wx.FONTSTYLE_NORMAL, wx.FONTWEIGHT_BOLD)
+                dc.SetFont(font)
+                tw, th = dc.GetTextExtent(badge_text)
+                bx, by = max(10, rx + 6), max(10, ry + 6)
+                dc.SetPen(wx.Pen(wx.Colour(10, 10, 10), 1))
+                dc.SetBrush(wx.Brush(wx.Colour(30, 32, 40)))
+                dc.DrawRoundedRectangle(bx - 3, by - 2, tw + 6, th + 4, 3)
+                dc.SetTextForeground(wx.Colour(255, 255, 255))
+                dc.DrawText(badge_text, bx, by)
+            return
+
         bmp = self._get_render_bitmap()
         if bmp:
             dc.DrawBitmap(bmp, ox, oy, True)
