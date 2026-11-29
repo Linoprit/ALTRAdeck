@@ -8,6 +8,14 @@ static MP_DEFINE_CONST_FUN_OBJ_1(altra_canvas_get_bkg_col_obj, altra_canvas_get_
 static MP_DEFINE_CONST_FUN_OBJ_1(altra_canvas_get_content_obj, altra_canvas_get_content);
 static MP_DEFINE_CONST_FUN_OBJ_1(altra_canvas_get_count_obj, altra_canvas_get_count);
 static MP_DEFINE_CONST_FUN_OBJ_1(altra_canvas_get_fxbuf_obj, altra_canvas_get_fxbuf);
+static MP_DEFINE_CONST_FUN_OBJ_1(altra_canvas_get_aabb_collisions_obj,
+    altra_canvas_get_aabb_collisions);
+static MP_DEFINE_CONST_FUN_OBJ_1(altra_canvas_get_sta_collisions_obj,
+    altra_canvas_get_sta_collisions);
+static MP_DEFINE_CONST_FUN_OBJ_1(altra_canvas_get_ent_collisions_obj,
+    altra_canvas_get_ent_collisions);
+static MP_DEFINE_CONST_FUN_OBJ_1(altra_canvas_get_pixelwise_collisions_obj,
+    altra_canvas_get_pixelwise_collisions);
 static MP_DEFINE_CONST_FUN_OBJ_1(altra_canvas_transfer_done_obj,
     altra_canvas_transfer_done);
 static MP_DEFINE_CONST_FUN_OBJ_1(altra_canvas_is_transfered_obj,
@@ -39,6 +47,14 @@ static const mp_rom_map_elem_t altra_canvas_locals_table[] = {
     { MP_ROM_QSTR(MP_QSTR_get_content), MP_ROM_PTR(&altra_canvas_get_content_obj) },
     { MP_ROM_QSTR(MP_QSTR_get_count), MP_ROM_PTR(&altra_canvas_get_count_obj) },
     { MP_ROM_QSTR(MP_QSTR_get_fxbuf), MP_ROM_PTR(&altra_canvas_get_fxbuf_obj) },
+    { MP_ROM_QSTR(MP_QSTR_get_aabb_collisions),
+        MP_ROM_PTR(&altra_canvas_get_aabb_collisions_obj) },
+    { MP_ROM_QSTR(MP_QSTR_get_sta_collisions),
+        MP_ROM_PTR(&altra_canvas_get_sta_collisions_obj) },
+    { MP_ROM_QSTR(MP_QSTR_get_ent_collisions),
+        MP_ROM_PTR(&altra_canvas_get_ent_collisions_obj) },
+    { MP_ROM_QSTR(MP_QSTR_get_pixelwise_collisions),
+        MP_ROM_PTR(&altra_canvas_get_pixelwise_collisions_obj) },
     { MP_ROM_QSTR(MP_QSTR_transfer_done), MP_ROM_PTR(&altra_canvas_transfer_done_obj) },
     { MP_ROM_QSTR(MP_QSTR_is_transfered), MP_ROM_PTR(&altra_canvas_is_transfered_obj) },
     { MP_ROM_QSTR(MP_QSTR_is_new_frame), MP_ROM_PTR(&altra_canvas_is_new_frame_obj) },

@@ -171,5 +171,10 @@ canvas.enable_ent = True
 canvas.enable_pixelwise = True
 assert canvas.enable_aabb and canvas.enable_sta
 assert canvas.enable_ent and canvas.enable_pixelwise
+canvas.render()
+assert has_pair(canvas.get_aabb_collisions(), first, second)
+assert has_pair(canvas.get_sta_collisions(), first, second)
+assert has_pair(canvas.get_ent_collisions(), first, second)
+assert canvas.get_pixelwise_collisions() == []
 canvas.transfer_done()
 assert canvas.cycle(0) is not False

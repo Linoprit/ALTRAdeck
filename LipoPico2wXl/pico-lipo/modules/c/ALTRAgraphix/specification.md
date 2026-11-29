@@ -206,16 +206,26 @@ Rotation and scale are not applied to collision geometry.
 Separating Axis Theorem and Edge Normal (Half-Space) Test to candidate pairs,
 returning a list of intersecting sprite pairs. Touching polygons count as intersecting. `do_pixelwise_detection(pairs)` checks overlapping fxbuf pixels
 and returns pairs for which both pixels are non-transparent.
+The latest result lists are available through `get_aabb_collisions()`,
+`get_sta_collisions()`, `get_ent_collisions()`, and
+`get_pixelwise_collisions()`. Calling a `do_*_detection()` method also updates
+the corresponding stored result.
 
-Canvas attributes `enable_aabb`, `enable_sta`, `enable_ent`, and `enable_pixelwise` default to false. During `cycle()`, if any flag is enabled, the canvas generates AABB candidate pairs once and invokes each enabled second-stage method with those candidates.
+Canvas attributes `enable_aabb`, `enable_sta`, `enable_ent`, and
+`enable_pixelwise` default to false. During `render()` (and therefore
+`cycle()`), if any flag is enabled, the canvas generates AABB candidate pairs
+once and invokes each enabled second-stage method with those candidates. The
+stored results are refreshed on each render; results for disabled detectors
+are empty. The AABB candidate list is stored whenever any collision detector
+is enabled.
 
 
 
 
-## Todo
+## Backlog
 - Special functions for initializing different display types, like ST7789 ST7796;
-- Test with pixel wise collision?
-- MTA usage of STA collision?
+- Timing tests with different collision methods.
+- Tests with corner cases of the different CD methods.
 - Animation w/wo automation (Timer, Frames...);
 - Transfer dirty regions only;
 - Tests with rotation and scaling;
@@ -224,3 +234,6 @@ Canvas attributes `enable_aabb`, `enable_sta`, `enable_ent`, and `enable_pixelwi
 - Lines, circles, etc. in fxbuf
 - Test for all classes and methods;
 - ALTRAdeck specification; Sound...
+
+## Done
+- Get data from collision tests.

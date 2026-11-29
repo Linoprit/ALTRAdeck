@@ -215,6 +215,7 @@ mp_obj_t altra_canvas_do_aabb_detection(mp_obj_t self_in) {
             }
         }
     }
+    self->aabb_collision = result;
     return result;
 }
 
@@ -409,18 +410,24 @@ static bool altra_canvas_pixelwise_collision(const altra_sprite_obj_t *first,
 }
 
 mp_obj_t altra_canvas_do_sta_detection(mp_obj_t self_in, mp_obj_t pairs_in) {
-    (void)self_in;
-    return altra_canvas_filter_pairs(pairs_in, altra_canvas_sta_collision);
+    altra_canvas_obj_t *self = altra_canvas_from_obj(self_in);
+    self->sta_collision = altra_canvas_filter_pairs(pairs_in,
+        altra_canvas_sta_collision);
+    return self->sta_collision;
 }
 
 mp_obj_t altra_canvas_do_ent_detection(mp_obj_t self_in, mp_obj_t pairs_in) {
-    (void)self_in;
-    return altra_canvas_filter_pairs(pairs_in, altra_canvas_ent_collision);
+    altra_canvas_obj_t *self = altra_canvas_from_obj(self_in);
+    self->ent_collision = altra_canvas_filter_pairs(pairs_in,
+        altra_canvas_ent_collision);
+    return self->ent_collision;
 }
 
 mp_obj_t altra_canvas_do_pixelwise_detection(mp_obj_t self_in, mp_obj_t pairs_in) {
-    (void)self_in;
-    return altra_canvas_filter_pairs(pairs_in, altra_canvas_pixelwise_collision);
+    altra_canvas_obj_t *self = altra_canvas_from_obj(self_in);
+    self->pixelwise_collision = altra_canvas_filter_pairs(pairs_in,
+        altra_canvas_pixelwise_collision);
+    return self->pixelwise_collision;
 }
 
 void altra_canvas_attr(mp_obj_t self_in, qstr attr, mp_obj_t *dest) {
@@ -468,6 +475,10 @@ mp_obj_t altra_canvas_make_new(const mp_obj_type_t *type, size_t n_args,
     self->content_obj = mp_const_none;
     self->content = NULL;
     self->count = 0;
+    self->aabb_collision = mp_obj_new_list(0, NULL);
+    self->sta_collision = mp_obj_new_list(0, NULL);
+    self->ent_collision = mp_obj_new_list(0, NULL);
+    self->pixelwise_collision = mp_obj_new_list(0, NULL);
     self->object_fxbuf = mp_const_none;
     self->display_fxbuf = mp_const_none;
     self->transfer_complete = false;
@@ -532,6 +543,22 @@ mp_obj_t altra_canvas_get_fxbuf(mp_obj_t self_in) {
     mp_obj_t fxbuf = self->display_fxbuf;
     altra_canvas_unlock(self);
     return fxbuf;
+}
+
+mp_obj_t altra_canvas_get_aabb_collisions(mp_obj_t self_in) {
+    return altra_canvas_from_obj(self_in)->aabb_collision;
+}
+
+mp_obj_t altra_canvas_get_sta_collisions(mp_obj_t self_in) {
+    return altra_canvas_from_obj(self_in)->sta_collision;
+}
+
+mp_obj_t altra_canvas_get_ent_collisions(mp_obj_t self_in) {
+    return altra_canvas_from_obj(self_in)->ent_collision;
+}
+
+mp_obj_t altra_canvas_get_pixelwise_collisions(mp_obj_t self_in) {
+    return altra_canvas_from_obj(self_in)->pixelwise_collision;
 }
 
 mp_obj_t altra_canvas_transfer_done(mp_obj_t self_in) {
@@ -639,6 +666,24 @@ mp_obj_t altra_canvas_render(mp_obj_t self_in) {
     altra_canvas_obj_t *self = altra_canvas_from_obj(self_in);
     altra_canvas_sync(self);
 
+    self->aabb_collision = mp_obj_new_list(0, NULL);
+    self->sta_collision = mp_obj_new_list(0, NULL);
+    self->ent_collision = mp_obj_new_list(0, NULL);
+    self->pixelwise_collision = mp_obj_new_list(0, NULL);
+    if (self->enable_aabb || self->enable_sta || self->enable_ent
+        || self->enable_pixelwise) {
+        mp_obj_t pairs = altra_canvas_do_aabb_detection(self_in);
+        if (self->enable_sta) {
+            altra_canvas_do_sta_detection(self_in, pairs);
+        }
+        if (self->enable_ent) {
+            altra_canvas_do_ent_detection(self_in, pairs);
+        }
+        if (self->enable_pixelwise) {
+            altra_canvas_do_pixelwise_detection(self_in, pairs);
+        }
+    }
+
     altra_canvas_fill(self->object_fxbuf, self->bkg_col);
 
     mp_obj_t destination = self->object_fxbuf;
@@ -687,20 +732,6 @@ mp_obj_t altra_canvas_await_transfer(mp_obj_t self_in, mp_obj_t timeout_in) {
 
 mp_obj_t altra_canvas_cycle(mp_obj_t self_in, mp_obj_t timeout_in) {
     altra_canvas_get_timeout(timeout_in);
-    altra_canvas_obj_t *self = altra_canvas_from_obj(self_in);
-    if (self->enable_aabb || self->enable_sta || self->enable_ent
-        || self->enable_pixelwise) {
-        mp_obj_t pairs = altra_canvas_do_aabb_detection(self_in);
-        if (self->enable_sta) {
-            altra_canvas_do_sta_detection(self_in, pairs);
-        }
-        if (self->enable_ent) {
-            altra_canvas_do_ent_detection(self_in, pairs);
-        }
-        if (self->enable_pixelwise) {
-            altra_canvas_do_pixelwise_detection(self_in, pairs);
-        }
-    }
     altra_canvas_render(self_in);
     if (!mp_obj_is_true(altra_canvas_await_transfer(self_in, timeout_in))) {
         return mp_const_false;
