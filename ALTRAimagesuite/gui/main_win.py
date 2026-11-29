@@ -473,14 +473,14 @@ class MainWindow(wx.Frame):
 
     @staticmethod
     def _zoom_to_slider(zoom: float) -> int:
-        """Map zoom factor [0.1, 32.0] logarithmically to slider [0, 1000]."""
-        z = max(0.1, min(32.0, zoom))
-        return int(round(1000.0 * math.log(z / 0.1) / math.log(32.0 / 0.1)))
+        """Map zoom factor [0.1, 40.0] logarithmically to slider [0, 1000]."""
+        z = max(0.1, min(40.0, zoom))
+        return int(round(1000.0 * math.log(z / 0.1) / math.log(40.0 / 0.1)))
 
     @staticmethod
     def _slider_to_zoom(pos: int) -> float:
-        """Map slider [0, 1000] logarithmically to zoom factor [0.1, 32.0]."""
-        return 0.1 * ((32.0 / 0.1) ** (pos / 1000.0))
+        """Map slider [0, 1000] logarithmically to zoom factor [0.1, 40.0]."""
+        return 0.1 * ((40.0 / 0.1) ** (pos / 1000.0))
 
     def _on_zoom_slider(self, event) -> None:
         """Handle zoom slider drag."""

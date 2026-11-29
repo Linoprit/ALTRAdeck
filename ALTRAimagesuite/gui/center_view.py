@@ -234,8 +234,8 @@ class CenterView(wx.ScrolledWindow):
         self.Refresh()
 
     def set_zoom(self, zoom: float, anchor_pt: Optional[wx.Point] = None) -> None:
-        """Set zoom factor clamped between 0.1 and 32.0."""
-        new_zoom = max(0.1, min(32.0, zoom))
+        """Set zoom factor clamped between 0.1 and 40.0."""
+        new_zoom = max(0.1, min(40.0, zoom))
         if abs(new_zoom - self.zoom) < 1e-4:
             return
 
