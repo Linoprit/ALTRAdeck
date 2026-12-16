@@ -1,0 +1,219 @@
+# ALTRAxserv Module Specification
+
+This modules responsibility is to provide a framebuffer, where modules draw in, and bring this framebuffer to a connected display. It manages the different types of display devices, interfaces and protocols.  
+Xserv 
+
+The user has to configure xserv, by providing an interface handler, the display type and additional information about pin configuration.
+
+## class xserv
+
+The `xserv` class is exposed by `altra.xserv`.
+
+- An independent process that is launched, preferably on the second core, via a Python function call.
+- It manages the initialization of the connected display.
+- It holds one or more framebuffers, where data to visualize is put in and manages the datatransfer to the display.
+- It has three modes:
+  - XMODE_TEXT: Takes input from a keyboard, connected to by I2C or bluetooth, and puts it to display. All system response is displayed also.
+  - XMODE_GFXT: Graphics mode with touch, slower framrate, that reads back the touch from the display. If display data and touch data is connected to the same SPI, the transfer speed is limited by the touch hardware, which is usually slower than the display SPI.
+  - XMODE_GFXP: Performance graphics mode, i.e. for games. Optimized SPI speed for maximum throughput, to reach an average of 25 FPS.
+
+Discussion: Do we need a special REPL-mode instead of TEXT?
+
+### Constants
+
+- (none)
+
+### Enums
+
+- `XMODE_ENUM`  
+  XMODE_NONE, XMODE_TEXT, XMODE_GFXT, XMODE_GFXP
+
+
+### Attributes
+
+| Name         | get | set | Type       | Description                               |
+| ------------ | --- | --- | ---------- | ----------------------------------------- |
+| display_type | x   | -   | string     | Type of the connected device, set by Ctor |
+| width        | x   | -   | integer    | Display width, set by startx              |
+| height       | x   | -   | integer    | Display height, set by startx             |
+| rotation     | x   | -   | integer    | Display rotation in degrees               |
+| xmode        | x   | x   | XMODE_ENUM | Mode in which the display works.          |
+
+### Methods
+
+- `xserv(spi_object spi, int cs, int dc, int rst, string display_type)`  
+  Initializes the server. 
+  - spi: Python SPI-object. Create it like
+   ```spi = SPI(0, baudrate=76_000_000, sck=Pin(34), mosi=Pin(35))```
+  - cs, dc, rst: Pins for chip_select, data_command, reset
+  - display_type: type of the connected display, see enum for supported devices.
+
+- `startx(int rotation=0, XMODE_ENUM xmode=XMODE_TEXT)`
+  Imports `ALTRAdrivers.<display_type>`, constructs the matching driver with
+  this xserv instance, and calls `init_display(rotation)`. The driver supplies
+  `width`, `height`, and `set_rotation(rotation)`. In a graphics mode, xserv
+  starts the framebuffer-to-display worker on CPU1. Rotation is one of 0, 90,
+  180, or 270.
+
+- `backlight(bool on_off)`  
+  Calls the driver's optional `backlight(on_off)` method. Drivers without
+  backlight support raise `AttributeError`.
+
+- `reset()`  
+  Do a reset cycle with waitstates. After this call, the display must be initialized with startx(...) again.
+
+- `set_rotation(int rotation=0)`  
+  Set new display rotation. Attributes width and height are adjusted accordingly.
+
+- `dump_to_file(string file_uri)`
+  Stores the actual shown framebuffer to file. The file_uri denotes path and filename, i.e. 'results/some_filename'. The fileformat is fxbuf, which creates an image and a data-file, suffix is added automatically.
+
+- `(fxbuf) get_renderbuf()`  
+  Returns the framebuffer where the application renders. It raises
+  `RuntimeError` while the preceding frame is being transferred.
+
+- `(fxbuf or None) await_transfer(timeout_ms)`  
+  Waits for the published frame transfer to finish and returns the next render
+  framebuffer. Returns `None` on timeout. A zero timeout only checks whether
+  the transfer has completed; negative timeouts raise `ValueError`.
+
+- `is_new_frame()`
+  Call, when your application has done drawing into the render-buffer.
+
+- `write_data((bytes) data)` 
+  Data to transmit. DataCommand line is high.
+
+- `write_command((byte) command, (bytes) *args)`  
+  Writes a command byte followed by optional integer byte arguments. The
+  DataCommand line is low for the command and high for its arguments.
+  `write_cmd` is also provided as a short alias.
+
+- `begin_transaction()`  
+  Sets the cs line to select the display's spi.
+
+- `end_transaction()`  
+  Releases the displays spi. 
+
+## How it works
+
+### Initialization
+
+The xserv code consists of two parts. One part, as user module, written in C/CPP, the other as Micropython code, located in a directory named `ALTRAdrivers` which resides in the root filesystem of your device.
+
+In the User-C-Modules are the xserv core functions, like the fxbuf to disply loop. 
+
+The `ALTRAdrivers` contain the init-sequences and constants, that are unique for every display-type. This allows us to easily add new displays, while ensuring that no flash memory is wasted on display types that the user never actually employs.
+
+After initializing an xserv instance, the matching MicroPython driver file is
+imported from `ALTRAdrivers`. Its class name must match the display type. The
+driver constructor accepts the xserv instance and provides
+`init_display(rotation)`, `set_rotation(rotation)`, `width`, and `height`.
+
+An `ALTRAdrivers` file must provide methods
+```python
+  def __init__(self, xserv):
+    ...
+  def init_display(self, rotation):
+    ...
+  def set_rotation(self, rotation):
+    ...
+```
+The filename and the classname have to be the same. In the xserv constructor it is provided as string. 
+
+After display initialization, xserv creates two `altra.fxbuf` framebuffers.
+For each published frame the worker sends the complete framebuffer after
+issuing the display's memory-write command (`0x2c`); drivers must configure
+the full-screen address window during initialization and rotation changes.
+
+### XMODE_NONE
+
+Initial value. Signals, that xserv is not running. The process on CPU1 is not active.
+Set this, if its intended to exit the process loop.
+
+### XMODE_GFXP Performance graphics mode
+
+This mode is optimized to gain a framerate of 25 FPS in average. The CPU frequency is put to maximum, also the interface speed, i.e. SPI.  
+
+Xserv utilizes double buffering. A render-buffer, in which the next frames screen contents are copied in (blitted) and a transfer-buffer, which is put to the display by a taks on CPU1.  
+
+The xserv utilizes owns two framebuffers: an object buffer rendered by `render()` and a display buffer read by the display thread. 
+
+The buffers are altra.fxbuffers, defined in ALTRAgraphix. 
+
+Usually an ALTRAgraphix.canvas class connects to the xserv and communicates with it.  
+
+An instance of a canvas class resides in the user-programm. When frame calculation is done, 
+canvas.cycle(timeout_ms) is called, which itself calls xserv.await_transfer(timeout_ms) to get the render-buffer. This function blocks, until the ongoing transfer of the other buffer is finished, or timeout_ms has occoured. 
+
+When rendering is done, canvas.cycle calls `xserv.is_new_frame()`, to signal that the double buffer can be switched and xserv should start to do the display transfer.
+
+The user programm then calculates the next frame, moves sprites, checks collisions and so on and again calls canvas.cycle. 
+
+So canvas.cycle is the fire and forget, usually used. But if one wants to make computing time measurments the functions xserv.await_transfer(timeout_ms) and xserv.is_new_frame() could be called instead.
+
+The user code with a standard cycle could look like this:
+```python
+while true:
+  # move the spites around
+  my_sprite0.move(1, 1)
+  my_sprite1.move(2, -3)
+
+  # draw the sprites into the xserv fxbuffer
+  success = my_canvas.cycle(timeout_ms)
+
+  if not success:
+    print("Timed out waiting for display transfer.")
+    break
+
+  # test collisions
+  aabb_collisions = my_canvas.get_aabb_detection()
+  ent_collisions = my_canvas.get_ent_detection(aabb_collisions)
+  # ...
+
+  # do something with the results
+```
+
+And like this, if the user wants to measure timings
+```python
+while true:
+  bullet.move(0, 2)  # move some sprite
+
+  my_canvas.render() # draw to xserv
+
+  start = ticks_ms() # measure timing
+  aabb_collisions = my_canvas.do_aabb_detection()
+  end = ticks_ms()
+  aabb_time = end - start
+
+  # signal xserv, that rendering is done. 
+  # canvas will get the other fxbuf after transfer.
+  if not my_canvas.await_transfer(1000):
+    print("Timed out waiting for display transfer.")
+    break
+```
+
+### XMODE_GFXT Graphic mode with display touch
+
+ToDo
+
+
+### XMODE_TEXT Text mode
+
+ToDo  
+The REPL mode.  
+How to switch modes?  
+Which contents should we keep in REPL?
+
+
+
+
+
+
+## Backlog
+
+- Transfer dirty regions only;
+
+## Backlog Done
+
+(none)
+

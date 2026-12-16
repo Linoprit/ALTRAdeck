@@ -9,6 +9,7 @@ extern "C" {
 #include "fxbuf.h"
 #include "fxbufset.h"
 #include "sprite.h"
+#include "ALTRAxserv.h"
 
 extern const mp_obj_type_t mp_type_point;
 extern const mp_obj_type_t mp_type_poly;
@@ -22,24 +23,21 @@ static void altra_canvas_sync(altra_canvas_obj_t *self) {
     mp_obj_list_get(self->content_obj, &self->count, &self->content);
 }
 
-static void altra_canvas_lock(altra_canvas_obj_t *self) {
-#if MICROPY_PY_THREAD
-    mp_thread_mutex_lock(&self->state_mutex, 1);
-#else
-    (void)self;
-#endif
-}
-
-static void altra_canvas_unlock(altra_canvas_obj_t *self) {
-#if MICROPY_PY_THREAD
-    mp_thread_mutex_unlock(&self->state_mutex);
-#else
-    (void)self;
-#endif
-}
-
 static void altra_canvas_fill(mp_obj_t fxbuf, mp_int_t color) {
     altra_fxbuf_fill(fxbuf, color);
+}
+
+static mp_obj_t altra_canvas_call_xserv(mp_obj_t xserv, qstr method,
+                                        size_t n_args, mp_obj_t *args) {
+    mp_obj_t method_args[4];
+    if (n_args > 2) {
+        mp_raise_ValueError(MP_ERROR_TEXT("too many xserv method arguments"));
+    }
+    mp_load_method(xserv, method, method_args);
+    for (size_t i = 0; i < n_args; ++i) {
+        method_args[i + 2] = args[i];
+    }
+    return mp_call_method_n_kw(n_args, 0, method_args);
 }
 
 static mp_int_t altra_canvas_get_timeout(mp_obj_t timeout_in) {
@@ -459,60 +457,53 @@ void altra_canvas_attr(mp_obj_t self_in, qstr attr, mp_obj_t *dest) {
 
 mp_obj_t altra_canvas_make_new(const mp_obj_type_t *type, size_t n_args,
     size_t n_kw, const mp_obj_t *args) {
-    mp_arg_check_num(n_args, n_kw, 3, 3, false);
-
-    mp_int_t width = mp_obj_get_int(args[0]);
-    mp_int_t height = mp_obj_get_int(args[1]);
-    mp_int_t bkg_col = mp_obj_get_int(args[2]);
-    if (width <= 0 || height <= 0 || width > UINT16_MAX || height > UINT16_MAX) {
-        mp_raise_ValueError(MP_ERROR_TEXT("canvas dimensions must be in range 1..65535"));
+    static const mp_arg_t allowed_args[] = {
+        {MP_QSTR_xserv, MP_ARG_REQUIRED | MP_ARG_OBJ,
+            {.u_obj = MP_OBJ_NULL}},
+        {MP_QSTR_bkg_col, MP_ARG_INT, {.u_int = 0}},
+    };
+    mp_arg_val_t values[MP_ARRAY_SIZE(allowed_args)];
+    mp_arg_parse_all_kw_array(n_args, n_kw, args,
+        MP_ARRAY_SIZE(allowed_args), allowed_args, values);
+    if (!mp_obj_is_type(values[0].u_obj, &mp_type_xserv)) {
+        mp_raise_TypeError(MP_ERROR_TEXT("canvas expects an xserv instance"));
     }
 
+    mp_int_t width = mp_obj_get_int(
+        mp_load_attr(values[0].u_obj, MP_QSTR_width));
+    mp_int_t height = mp_obj_get_int(
+        mp_load_attr(values[0].u_obj, MP_QSTR_height));
+    if (width <= 0 || height <= 0) {
+        mp_raise_msg(&mp_type_RuntimeError,
+            MP_ERROR_TEXT("start xserv before creating a canvas"));
+    }
     altra_canvas_obj_t *self = mp_obj_malloc(altra_canvas_obj_t, type);
-    self->width = width;
-    self->height = height;
-    self->bkg_col = bkg_col;
-    self->content_obj = mp_const_none;
+    self->bkg_col = values[1].u_int;
+    self->xserv = values[0].u_obj;
     self->content = NULL;
     self->count = 0;
     self->aabb_collision = mp_obj_new_list(0, NULL);
     self->sta_collision = mp_obj_new_list(0, NULL);
     self->ent_collision = mp_obj_new_list(0, NULL);
     self->pixelwise_collision = mp_obj_new_list(0, NULL);
-    self->object_fxbuf = mp_const_none;
-    self->display_fxbuf = mp_const_none;
-    self->transfer_complete = false;
-    self->new_frame_available = true;
     self->enable_aabb = false;
     self->enable_sta = false;
     self->enable_ent = false;
     self->enable_pixelwise = false;
-#if MICROPY_PY_THREAD
-    mp_thread_mutex_init(&self->state_mutex);
-#endif
-
-    mp_obj_t framebuffer_args[] = {
-        args[0],
-        args[1],
-    };
-    self->object_fxbuf = mp_call_function_n_kw(MP_OBJ_FROM_PTR(&mp_type_fxbuf),
-        MP_ARRAY_SIZE(framebuffer_args), 0, framebuffer_args);
-    self->display_fxbuf = mp_call_function_n_kw(MP_OBJ_FROM_PTR(&mp_type_fxbuf),
-        MP_ARRAY_SIZE(framebuffer_args), 0, framebuffer_args);
     self->content_obj = mp_obj_new_list(0, NULL);
     self->content = NULL;
     self->count = 0;
-    altra_canvas_fill(self->object_fxbuf, bkg_col);
-    altra_canvas_fill(self->display_fxbuf, bkg_col);
     return MP_OBJ_FROM_PTR(self);
 }
 
 mp_obj_t altra_canvas_get_width(mp_obj_t self_in) {
-    return mp_obj_new_int(altra_canvas_from_obj(self_in)->width);
+    altra_canvas_obj_t *self = altra_canvas_from_obj(self_in);
+    return mp_load_attr(self->xserv, MP_QSTR_width);
 }
 
 mp_obj_t altra_canvas_get_height(mp_obj_t self_in) {
-    return mp_obj_new_int(altra_canvas_from_obj(self_in)->height);
+    altra_canvas_obj_t *self = altra_canvas_from_obj(self_in);
+    return mp_load_attr(self->xserv, MP_QSTR_height);
 }
 
 mp_obj_t altra_canvas_get_bkg_col(mp_obj_t self_in) {
@@ -529,20 +520,9 @@ mp_obj_t altra_canvas_get_count(mp_obj_t self_in) {
     return mp_obj_new_int_from_uint(self->count);
 }
 
-static mp_obj_t altra_canvas_peek_fxbuf(altra_canvas_obj_t *self) {
-    altra_canvas_lock(self);
-    mp_obj_t fxbuf = self->display_fxbuf;
-    altra_canvas_unlock(self);
-    return fxbuf;
-}
-
 mp_obj_t altra_canvas_get_fxbuf(mp_obj_t self_in) {
     altra_canvas_obj_t *self = altra_canvas_from_obj(self_in);
-    altra_canvas_lock(self);
-    self->new_frame_available = false;
-    mp_obj_t fxbuf = self->display_fxbuf;
-    altra_canvas_unlock(self);
-    return fxbuf;
+    return altra_canvas_call_xserv(self->xserv, MP_QSTR_get_renderbuf, 0, NULL);
 }
 
 mp_obj_t altra_canvas_get_aabb_collisions(mp_obj_t self_in) {
@@ -559,52 +539,6 @@ mp_obj_t altra_canvas_get_ent_collisions(mp_obj_t self_in) {
 
 mp_obj_t altra_canvas_get_pixelwise_collisions(mp_obj_t self_in) {
     return altra_canvas_from_obj(self_in)->pixelwise_collision;
-}
-
-mp_obj_t altra_canvas_transfer_done(mp_obj_t self_in) {
-    altra_canvas_obj_t *self = altra_canvas_from_obj(self_in);
-    altra_canvas_lock(self);
-    self->transfer_complete = true;
-    altra_canvas_unlock(self);
-    return mp_const_none;
-}
-
-mp_obj_t altra_canvas_is_transfered(mp_obj_t self_in) {
-    altra_canvas_obj_t *self = altra_canvas_from_obj(self_in);
-    altra_canvas_lock(self);
-    bool transfer_complete = self->transfer_complete;
-    altra_canvas_unlock(self);
-    return mp_obj_new_bool(transfer_complete);
-}
-
-mp_obj_t altra_canvas_is_new_frame(mp_obj_t self_in) {
-    altra_canvas_obj_t *self = altra_canvas_from_obj(self_in);
-    altra_canvas_lock(self);
-    bool new_frame_available = self->new_frame_available;
-    altra_canvas_unlock(self);
-    return mp_obj_new_bool(new_frame_available);
-}
-
-mp_obj_t altra_canvas_await_new_frame(mp_obj_t self_in, mp_obj_t timeout_in) {
-    altra_canvas_obj_t *self = altra_canvas_from_obj(self_in);
-    mp_int_t timeout = mp_obj_get_int(timeout_in);
-    if (timeout < 0) {
-        mp_raise_ValueError(MP_ERROR_TEXT("timeout must be non-negative"));
-    }
-
-    mp_uint_t start = mp_hal_ticks_ms();
-    for (;;) {
-        altra_canvas_lock(self);
-        bool new_frame_available = self->new_frame_available;
-        altra_canvas_unlock(self);
-        if (new_frame_available) {
-            return mp_const_true;
-        }
-        if (timeout == 0 || mp_hal_ticks_ms() - start >= (mp_uint_t)timeout) {
-            return mp_const_false;
-        }
-        mp_hal_delay_us(50);
-    }
 }
 
 mp_obj_t altra_canvas_add_sprite(mp_obj_t self_in, mp_obj_t sprite_in) {
@@ -684,9 +618,10 @@ mp_obj_t altra_canvas_render(mp_obj_t self_in) {
         }
     }
 
-    altra_canvas_fill(self->object_fxbuf, self->bkg_col);
+    mp_obj_t destination = altra_canvas_call_xserv(self->xserv,
+        MP_QSTR_get_renderbuf, 0, NULL);
+    altra_canvas_fill(destination, self->bkg_col);
 
-    mp_obj_t destination = self->object_fxbuf;
     for (size_t i = 0; i < self->count; ++i) {
         const auto *sprite = static_cast<const altra_sprite_obj_t *>(
             MP_OBJ_TO_PTR(self->content[i]));
@@ -702,40 +637,21 @@ mp_obj_t altra_canvas_render(mp_obj_t self_in) {
         altra_fxbuf_blit(destination, source_fxbuf, x, y);
     }
 
+    altra_canvas_call_xserv(self->xserv, MP_QSTR_is_new_frame, 0, NULL);
     return mp_const_none;
 }
 
 mp_obj_t altra_canvas_await_transfer(mp_obj_t self_in, mp_obj_t timeout_in) {
     altra_canvas_obj_t *self = altra_canvas_from_obj(self_in);
     mp_int_t timeout = altra_canvas_get_timeout(timeout_in);
-
-    mp_uint_t start = mp_hal_ticks_ms();
-    for (;;) {
-        altra_canvas_lock(self);
-        bool transfer_complete = self->transfer_complete;
-        if (transfer_complete) {
-            mp_obj_t old_display_fxbuf = self->display_fxbuf;
-            self->display_fxbuf = self->object_fxbuf;
-            self->object_fxbuf = old_display_fxbuf;
-            self->transfer_complete = false;
-            self->new_frame_available = true;
-            altra_canvas_unlock(self);
-            return mp_const_true;
-        }
-        altra_canvas_unlock(self);
-        if (timeout == 0 || mp_hal_ticks_ms() - start >= (mp_uint_t)timeout) {
-            return mp_const_false;
-        }
-        mp_hal_delay_us(50);
-    }
+    mp_obj_t args[] = {mp_obj_new_int(timeout)};
+    return altra_canvas_call_xserv(self->xserv, MP_QSTR_await_transfer, 1, args);
 }
 
 mp_obj_t altra_canvas_cycle(mp_obj_t self_in, mp_obj_t timeout_in) {
     altra_canvas_get_timeout(timeout_in);
     altra_canvas_render(self_in);
-    if (!mp_obj_is_true(altra_canvas_await_transfer(self_in, timeout_in))) {
-        return mp_const_false;
-    }
-    return altra_canvas_peek_fxbuf(altra_canvas_from_obj(self_in));
+    return mp_obj_new_bool(mp_obj_is_type(
+        altra_canvas_await_transfer(self_in, timeout_in), &mp_type_fxbuf));
 }
 }

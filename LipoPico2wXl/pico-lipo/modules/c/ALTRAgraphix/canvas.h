@@ -4,12 +4,9 @@
 #include <stdbool.h>
 
 #include "py/obj.h"
-#include "py/mpthread.h"
 
 typedef struct _altra_canvas_obj_t {
     mp_obj_base_t base;
-    mp_int_t width;
-    mp_int_t height;
     mp_int_t bkg_col;
     mp_obj_t content_obj;
     mp_obj_t *content;
@@ -18,17 +15,11 @@ typedef struct _altra_canvas_obj_t {
     mp_obj_t sta_collision;
     mp_obj_t ent_collision;
     mp_obj_t pixelwise_collision;
-    mp_obj_t object_fxbuf;
-    mp_obj_t display_fxbuf;
-    bool transfer_complete;
-    bool new_frame_available;
+    mp_obj_t xserv;
     bool enable_aabb;
     bool enable_sta;
     bool enable_ent;
     bool enable_pixelwise;
-#if MICROPY_PY_THREAD
-    mp_thread_mutex_t state_mutex;
-#endif
 } altra_canvas_obj_t;
 
 #if defined(__cplusplus)
@@ -49,10 +40,6 @@ mp_obj_t altra_canvas_get_aabb_collisions(mp_obj_t self_in);
 mp_obj_t altra_canvas_get_sta_collisions(mp_obj_t self_in);
 mp_obj_t altra_canvas_get_ent_collisions(mp_obj_t self_in);
 mp_obj_t altra_canvas_get_pixelwise_collisions(mp_obj_t self_in);
-mp_obj_t altra_canvas_transfer_done(mp_obj_t self_in);
-mp_obj_t altra_canvas_is_transfered(mp_obj_t self_in);
-mp_obj_t altra_canvas_is_new_frame(mp_obj_t self_in);
-mp_obj_t altra_canvas_await_new_frame(mp_obj_t self_in, mp_obj_t timeout_in);
 mp_obj_t altra_canvas_render(mp_obj_t self_in);
 mp_obj_t altra_canvas_await_transfer(mp_obj_t self_in, mp_obj_t timeout_in);
 mp_obj_t altra_canvas_do_aabb_detection(mp_obj_t self_in);

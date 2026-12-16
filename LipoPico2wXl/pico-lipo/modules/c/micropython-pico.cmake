@@ -11,4 +11,5 @@ include(${CMAKE_CURRENT_LIST_DIR}/wakeup/micropython.cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/cppmem/micropython.cmake)
 
 include(${CMAKE_CURRENT_LIST_DIR}/lcd_tft/micropython.cmake)
+include(${CMAKE_CURRENT_LIST_DIR}/ALTRAxserv/micropython.cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/ALTRAgraphix/micropython.cmake)
