@@ -29,6 +29,8 @@ struct xserv_obj_t {
     mp_obj_t cs;
     mp_obj_t dc;
     mp_obj_t rst;
+    mp_obj_t bkl;
+    bool bkl_on;
     mp_obj_t display_type;
     mp_obj_t driver;
     mp_obj_t render_buf;
@@ -38,6 +40,7 @@ struct xserv_obj_t {
     mp_hal_pin_obj_t cs_pin;
     mp_hal_pin_obj_t dc_pin;
     mp_hal_pin_obj_t rst_pin;
+    mp_hal_pin_obj_t bkl_pin;
     const uint8_t *render_data;
     const uint8_t *display_data;
     size_t frame_length;
@@ -304,17 +307,41 @@ static void xserv_transfer_sync(xserv_obj_t *self) {
 
 mp_obj_t altra_xserv_make_new(const mp_obj_type_t *type, size_t n_args,
     size_t n_kw, const mp_obj_t *args) {
-    mp_arg_check_num(n_args, n_kw, 5, 5, false);
-    if (!mp_obj_is_str(args[4])) {
+    enum {
+        ARG_spi, ARG_cs, ARG_dc, ARG_rst, ARG_bkl, ARG_bkl_on,
+        ARG_display_type,
+    };
+    static const mp_arg_t allowed_args[] = {
+        {MP_QSTR_spi, MP_ARG_REQUIRED | MP_ARG_OBJ,
+            {.u_obj = MP_OBJ_NULL}},
+        {MP_QSTR_cs, MP_ARG_REQUIRED | MP_ARG_OBJ,
+            {.u_obj = MP_OBJ_NULL}},
+        {MP_QSTR_dc, MP_ARG_REQUIRED | MP_ARG_OBJ,
+            {.u_obj = MP_OBJ_NULL}},
+        {MP_QSTR_rst, MP_ARG_REQUIRED | MP_ARG_OBJ,
+            {.u_obj = MP_OBJ_NULL}},
+        {MP_QSTR_bkl, MP_ARG_REQUIRED | MP_ARG_OBJ,
+            {.u_obj = MP_OBJ_NULL}},
+        {MP_QSTR_bkl_on, MP_ARG_REQUIRED | MP_ARG_BOOL,
+            {.u_bool = false}},
+        {MP_QSTR_display_type, MP_ARG_REQUIRED | MP_ARG_OBJ,
+            {.u_obj = MP_OBJ_NULL}},
+    };
+    mp_arg_val_t values[MP_ARRAY_SIZE(allowed_args)];
+    mp_arg_parse_all_kw_array(n_args, n_kw, args,
+        MP_ARRAY_SIZE(allowed_args), allowed_args, values);
+    if (!mp_obj_is_str(values[ARG_display_type].u_obj)) {
         mp_raise_TypeError(MP_ERROR_TEXT("display_type must be a string"));
     }
 
     xserv_obj_t *self = mp_obj_malloc(xserv_obj_t, type);
-    self->spi = args[0];
-    self->cs = args[1];
-    self->dc = args[2];
-    self->rst = args[3];
-    self->display_type = args[4];
+    self->spi = values[ARG_spi].u_obj;
+    self->cs = values[ARG_cs].u_obj;
+    self->dc = values[ARG_dc].u_obj;
+    self->rst = values[ARG_rst].u_obj;
+    self->bkl = values[ARG_bkl].u_obj;
+    self->bkl_on = values[ARG_bkl_on].u_bool;
+    self->display_type = values[ARG_display_type].u_obj;
     self->driver = mp_const_none;
     self->render_buf = MP_OBJ_NULL;
     self->display_buf = MP_OBJ_NULL;
@@ -322,6 +349,7 @@ mp_obj_t altra_xserv_make_new(const mp_obj_type_t *type, size_t n_args,
     self->cs_pin = mp_hal_get_pin_obj(self->cs);
     self->dc_pin = mp_hal_get_pin_obj(self->dc);
     self->rst_pin = mp_hal_get_pin_obj(self->rst);
+    self->bkl_pin = mp_hal_get_pin_obj(self->bkl);
     self->width = 0;
     self->height = 0;
     self->rotation = 0;
@@ -358,6 +386,7 @@ mp_obj_t altra_xserv_make_new(const mp_obj_type_t *type, size_t n_args,
     xserv_pin_init(self->cs, 1);
     xserv_pin_init(self->dc, 0);
     xserv_pin_init(self->rst, 1);
+    xserv_pin_init(self->bkl, self->bkl_on ? 0 : 1);
     xserv_pin_write(self->rst_pin, 0);
     mp_hal_delay_ms(50);
     xserv_pin_write(self->rst_pin, 1);
@@ -564,6 +593,18 @@ mp_obj_t altra_xserv_backlight(mp_obj_t self_in, mp_obj_t on_off_in) {
     }
     mp_obj_t args[] = {mp_obj_new_bool(mp_obj_is_true(on_off_in))};
     return xserv_call_method(self->driver, MP_QSTR_backlight, 1, args);
+}
+
+mp_obj_t altra_xserv_backlight_on(mp_obj_t self_in) {
+    xserv_obj_t *self = xserv_from_obj(self_in);
+    xserv_pin_write(self->bkl_pin, self->bkl_on);
+    return mp_const_none;
+}
+
+mp_obj_t altra_xserv_backlight_off(mp_obj_t self_in) {
+    xserv_obj_t *self = xserv_from_obj(self_in);
+    xserv_pin_write(self->bkl_pin, !self->bkl_on);
+    return mp_const_none;
 }
 
 mp_obj_t altra_xserv_reset(mp_obj_t self_in) {

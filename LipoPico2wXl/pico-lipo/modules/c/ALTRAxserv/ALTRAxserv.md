@@ -41,8 +41,13 @@ Discussion: Do we need a special REPL-mode instead of TEXT?
 
 ### Methods
 
-- `xserv(spi_object spi, int cs, int dc, int rst, string display_type)`  
-  Initializes the server. 
+- `xserv(spi, cs, dc, rst, bkl, bkl_on, display_type)`
+  Initializes the server. All seven arguments are required and may be passed
+  positionally or by keyword. `cs`, `dc`, `rst`, and `bkl` must be `machine.Pin`
+  objects; xserv configures them as outputs. `bkl_on=True` means a high level
+  turns the backlight on; `False` means a low level does. The backlight starts
+  off (for example, `xserv(spi, cs=Pin(33), dc=Pin(31), rst=Pin(37),
+  bkl=Pin(36), bkl_on=True, display_type="ili9341")`).
   - spi: Python SPI-object. Create it like
    ```spi = SPI(0, baudrate=76_000_000, sck=Pin(34), mosi=Pin(35))```
   - cs, dc, rst: Pins for chip_select, data_command, reset
@@ -58,6 +63,13 @@ Discussion: Do we need a special REPL-mode instead of TEXT?
 - `backlight(bool on_off)`  
   Calls the driver's optional `backlight(on_off)` method. Drivers without
   backlight support raise `AttributeError`.
+
+- `backlight_on()`
+  Turns on the backlight pin, using the active level configured by `bkl_on`.
+
+- `backlight_off()`
+  Turns off the backlight pin, using the inverse of the active level configured
+  by `bkl_on`.
 
 - `reset()`  
   Do a reset cycle with waitstates. After this call, the display must be initialized with startx(...) again.

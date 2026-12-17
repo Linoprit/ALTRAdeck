@@ -17,6 +17,8 @@ mp_obj_t altra_xserv_is_new_frame(mp_obj_t self_in);
 mp_obj_t altra_xserv_startx(size_t n_args, const mp_obj_t *pos_args,
     mp_map_t *kw_args);
 mp_obj_t altra_xserv_backlight(mp_obj_t self_in, mp_obj_t on_off_in);
+mp_obj_t altra_xserv_backlight_on(mp_obj_t self_in);
+mp_obj_t altra_xserv_backlight_off(mp_obj_t self_in);
 mp_obj_t altra_xserv_reset(mp_obj_t self_in);
 mp_obj_t altra_xserv_set_rotation(mp_obj_t self_in, mp_obj_t rotation_in);
 mp_obj_t altra_xserv_write_data(mp_obj_t self_in, mp_obj_t data_in);

@@ -1,19 +1,8 @@
-from time import sleep, ticks_ms, ticks_us
-import machine
-from lcd_tft import Display, color565
-from machine import Pin, SPI  # type: ignore
-import _thread
-import time
+from time import ticks_us
 import fxfcns
-import displayfcns
 import altra
 from altra import types as tp
-import displayfcns
-#import mountsd
-
-
-thread2_messages = []
-end_request = False
+from start_xserv import xs
 
 
 def create_ship_sprite(name, x_pos, y_pos):
@@ -45,7 +34,7 @@ def create_objects(my_canvas):
 
 
 def create_canvas():
-  my_canvas = altra.canvas(320, 240, 0)
+  my_canvas = altra.canvas(xs, 0)
   create_objects(my_canvas)
 
   my_background = fxfcns.create_background()
@@ -55,39 +44,8 @@ def create_canvas():
 
   return my_canvas  
 
-
-def transfer(display, my_canvas):
-    display.block_fxbuf(0, 0, my_canvas.get_fxbuf())
-    my_canvas.transfer_done()
-
-
-# Core 2 task to handle SPI transfer
-def core2_task(display, my_canvas):
-    
-    while True:
-        if end_request:
-            break
-        if not my_canvas.is_new_frame():
-            time.sleep_ms(1)
-            continue
-        
-        #start = ticks_ms()
-        transfer(display, my_canvas)
-        #end = ticks_ms()
-        #thread2_messages.append(f'Transfered buffer in {end - start} ms.')
-
-
-def print_core2_msg():
-    length = len(thread2_messages)
-    if length > 0:
-        for i in range(length):
-            print(thread2_messages.pop())
-
-
 def test_collision():
-  display = displayfcns.init_display()
   my_canvas = create_canvas()
-  _thread.start_new_thread(core2_task, (display, my_canvas))
 
   print("frame,aabb_time_us,sta_time_us,ent_time_us,pix_time_us,"
         "aabb_has_results,sta_has_results,ent_has_results,pix_has_results")
@@ -136,17 +94,10 @@ def test_collision():
     #     print(f"ent obj {sprite1.get_name()} with {sprite2.get_name()}")
     #   for sprite1, sprite2 in pix_collisions:
     #     print(f"pix obj {sprite1.get_name()} with {sprite2.get_name()}")
-    
-    print_core2_msg()
-    
+        
     if not my_canvas.await_transfer(1000):
             print("Timed out waiting for display transfer.")
             break
 
 
 test_collision()
-
-
-## todo
-# if we call canvas.render() in a loop, we need to get
-# the collision detection result from somewhere.

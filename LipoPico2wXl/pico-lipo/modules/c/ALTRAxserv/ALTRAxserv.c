@@ -13,6 +13,10 @@ static MP_DEFINE_CONST_FUN_OBJ_KW(altra_xserv_startx_obj, 1,
 
 static MP_DEFINE_CONST_FUN_OBJ_2(altra_xserv_backlight_obj,
     altra_xserv_backlight);
+static MP_DEFINE_CONST_FUN_OBJ_1(altra_xserv_backlight_on_obj,
+    altra_xserv_backlight_on);
+static MP_DEFINE_CONST_FUN_OBJ_1(altra_xserv_backlight_off_obj,
+    altra_xserv_backlight_off);
 static MP_DEFINE_CONST_FUN_OBJ_1(altra_xserv_reset_obj, altra_xserv_reset);
 static MP_DEFINE_CONST_FUN_OBJ_2(altra_xserv_set_rotation_obj,
     altra_xserv_set_rotation);
@@ -36,6 +40,10 @@ static const mp_rom_map_elem_t altra_xserv_locals_table[] = {
         MP_ROM_PTR(&altra_xserv_is_new_frame_obj) },
     { MP_ROM_QSTR(MP_QSTR_startx), MP_ROM_PTR(&altra_xserv_startx_obj) },
     { MP_ROM_QSTR(MP_QSTR_backlight), MP_ROM_PTR(&altra_xserv_backlight_obj) },
+    { MP_ROM_QSTR(MP_QSTR_backlight_on),
+        MP_ROM_PTR(&altra_xserv_backlight_on_obj) },
+    { MP_ROM_QSTR(MP_QSTR_backlight_off),
+        MP_ROM_PTR(&altra_xserv_backlight_off_obj) },
     { MP_ROM_QSTR(MP_QSTR_reset), MP_ROM_PTR(&altra_xserv_reset_obj) },
     { MP_ROM_QSTR(MP_QSTR_set_rotation),
         MP_ROM_PTR(&altra_xserv_set_rotation_obj) },
