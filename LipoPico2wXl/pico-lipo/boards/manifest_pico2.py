@@ -13,3 +13,5 @@ freeze(MODULES_PY, "boot.py")
 freeze(MODULES_PY, "lte.py")
 
 freeze(MODULES_LOCAL, "ezwifi.py")
+
+# ALTRAassets is copied to the MPY root filesystem and imported at runtime.

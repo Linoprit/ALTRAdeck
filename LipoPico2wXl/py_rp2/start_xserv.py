@@ -9,7 +9,7 @@ machine.freq(240_000_000, 240_000_000)
 spi = SPI(0, baudrate=76_000_000, sck=Pin(34), mosi=Pin(35))
 
 # 2. Initialize xserv(spi, cs, dc, rst, bkl, bkl_on, display_type)
-#    display_type must match a driver module/class in /ALTRAdrivers (e.g. "ili9341")
+#    display_type must match a driver module/class in ALTRAassets.drivers
 xs = xserv(
     spi,
     cs=Pin(33),

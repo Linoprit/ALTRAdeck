@@ -54,7 +54,7 @@ Discussion: Do we need a special REPL-mode instead of TEXT?
   - display_type: type of the connected display, see enum for supported devices.
 
 - `startx(int rotation=0, XMODE_ENUM xmode=XMODE_TEXT)`
-  Imports `ALTRAdrivers.<display_type>`, constructs the matching driver with
+  Imports `ALTRAassets.drivers.<display_type>`, constructs the matching driver with
   this xserv instance, and calls `init_display(rotation)`. The driver supplies
   `width`, `height`, and `set_rotation(rotation)`. In a graphics mode, xserv
   starts the framebuffer-to-display worker on CPU1. Rotation is one of 0, 90,
@@ -110,18 +110,21 @@ Discussion: Do we need a special REPL-mode instead of TEXT?
 
 ### Initialization
 
-The xserv code consists of two parts. One part, as user module, written in C/CPP, the other as Micropython code, located in a directory named `ALTRAdrivers` which resides in the root filesystem of your device.
+The xserv code consists of two parts. One part, as user module, is written in
+C/C++; the other is the MicroPython package named `ALTRAassets.drivers`, copied
+to the MPY root filesystem and imported at runtime.
 
 In the User-C-Modules are the xserv core functions, like the fxbuf to disply loop. 
 
-The `ALTRAdrivers` contain the init-sequences and constants, that are unique for every display-type. This allows us to easily add new displays, while ensuring that no flash memory is wasted on display types that the user never actually employs.
+The `ALTRAassets.drivers` package contains the initialization sequences and
+constants unique to each display type.
 
 After initializing an xserv instance, the matching MicroPython driver file is
-imported from `ALTRAdrivers`. Its class name must match the display type. The
+imported from `ALTRAassets.drivers`. Its class name must match the display type. The
 driver constructor accepts the xserv instance and provides
 `init_display(rotation)`, `set_rotation(rotation)`, `width`, and `height`.
 
-An `ALTRAdrivers` file must provide methods
+Each driver module must provide methods
 ```python
   def __init__(self, xserv):
     ...

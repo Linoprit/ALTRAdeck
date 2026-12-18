@@ -4,7 +4,7 @@ This modules responsibility is to manage graphic objects. These objects can move
 
 ## class fxbuf
 
-The `fxbuf` class is exposed by `altra.fxbuf`. 
+The `fxbuf` class is exposed by `altra.fxbuf`.
 
 The class implements the buffer protocol and owns its backing bytearray. `width` and `height` are read-only attributes.
 
@@ -30,30 +30,128 @@ Each fxbuf also owns a `collis_box` poly, initially empty. The polygon is saved 
 
 ### Methods
 
-- `fxbuf(width, height)`  
+- `fxbuf(width, height)`
   allocates a zeroed, tightly packed RGB565 framebuffer.
 
-- `get_raw()`  
-  returns the backing bytearray. There is no format or stride parameter. 
+- `get_raw()`
+  returns the backing bytearray. There is no format or stride parameter.
 
 - `trans_col` is an RGB888 transparency key, initialized to black and accessed through      `get_trans_col()` and `set_trans_col(value)`.
 
-- `get_collis_box()` and `set_collis_box(value)`  
+- `get_collis_box()` and `set_collis_box(value)`
   Access the collision box. If no points are set, no collision detection is done for this object.
 
-- `fill(color)`  
+- `fill(color)`
   fills the framebuffer with a packed RGB565 color.
-  
-- `blit(source, x, y)`  
+
+- `blit(source, x, y)`
   clips an RGB565 source to the destination and skips pixels matching `source.trans_col`.
 
-- `save(filename, swap_endian=False)` writes the framebuffer bytes to `<filename>.data` and its width and height as JSON to `<filename>.json`.
-  
-- `load(filename, swap_endian=False)` returns a new fxbuf. A filename without a suffix or with `.data` loads the raw data and corresponding `.json` metadata. A `.bmp` filename imports a 16-bit RGB565 BMP directly; width and height are read from its header, and BMP rows are converted to framebuffer order. BMP import requires RGB565 bitfields. When `swap_endian` is true, the two bytes of each RGB565 pixel are swapped on load or save. The default is false.
-  
-- `to_rgb565(color)` takes an RGB888 integer (`0xRRGGBB`) and returns a tuple of red, green, and blue channels quantized to 5, 6, and 5 bits respectively.
-  
-- `to_color(red, green, blue)` packs three 0–255 RGB channels into an RGB888 integer (`0xRRGGBB`).
+- `save(filename, swap_endian=False)`
+  writes the framebuffer bytes to `<filename>.data` and its width and height as JSON to `<filename>.json`.
+
+- `load(filename, swap_endian=False)`
+  returns a new fxbuf. A filename without a suffix or with `.data` loads the raw data and corresponding `.json` metadata. A `.bmp` filename imports a 16-bit RGB565 BMP directly; width and height are read from its header, and BMP rows are converted to framebuffer order. BMP import requires RGB565 bitfields. When `swap_endian` is true, the two bytes of each RGB565 pixel are swapped on load or save. The default is false.
+
+- `to_rgb565(color)`
+  takes an RGB888 integer (`0xRRGGBB`) and returns a tuple of red, green, and blue channels quantized to 5, 6, and 5 bits respectively.
+
+- `to_color(red, green, blue)`
+  packs three 0–255 RGB channels into an RGB888 integer (`0xRRGGBB`).
+
+
+
+- `scroll(int x, int y)`
+  scrolls the contents of the buffer by x and y pixel. Positive values scroll in direction of the coordinate system of the fxbuf,  negative values scroll it in the opposite direction. The contents, moved outside are deleted, respectively overwritten.
+
+
+#### drawing functions
+
+These methods draw directly into the selected fxbuf. All coordinates and
+dimensions are integers and drawing outside the fxbuf is clipped.
+
+For the following methods refer to
+/home/harald/Documents/PlatformIO/Projects/github_and_docs/Adafruit-GFX-Library/src/Adafruit_GFX.cpp
+
+
+- `draw_line(int16_t x0, int16_t y0, int16_t x1, int16_t y1, uint16_t color)`
+
+- `draw_fast_vline(int16_t x, int16_t y, int16_t h, uint16_t color)`
+
+- `draw_fast_hline(int16_t x, int16_t y, int16_t w, uint16_t color)`
+
+- `draw_rect(int16_t x, int16_t y, int16_t w, int16_t h, uint16_t color)`
+
+- `fill_rect(int16_t x, int16_t y, int16_t w, int16_t h, uint16_t color)`
+
+- `draw_circle(int16_t x0, int16_t y0, int16_t r, uint16_t color)`
+
+- `fill_circle(int16_t x0, int16_t y0, int16_t r, uint16_t color)`
+
+- `fill_quarter_circle(int16_t x0, int16_t y0, int16_t r, uint8_t corners, uint16_t color)`
+
+- `draw_ellipse(int16_t x0, int16_t y0, int16_t rw, int16_t rh, uint16_t color)`
+
+- `fill_ellipse(int16_t x0, int16_t y0, int16_t rw, int16_t rh, uint16_t color)`
+
+- `draw_triangle(int16_t x0, int16_t y0, int16_t x1, int16_t y1, int16_t x2, int16_t y2, uint16_t color)`
+
+- `fill_triangle(int16_t x0, int16_t y0, int16_t x1, int16_t y1, int16_t x2, int16_t y2, uint16_t color)`
+
+- `draw_round_rect(int16_t x0, int16_t y0, int16_t w, int16_t h, int16_t radius, uint16_t color)`
+
+- `fill_round_rect(int16_t x0, int16_t y0, int16_t w, int16_t h, int16_t radius, uint16_t color)`
+
+- `draw_rotated_rect(int16_t cenX, int16_t cenY, int16_t w, int16_t h, int16_t angleDeg, uint16_t color)`
+
+- `fill_rotated_rect(int16_t cenX, int16_t cenY, int16_t w, int16_t h, int16_t angleDeg, uint16_t color)`
+
+- `fill_screen(uint16_t color)`
+
+
+#### Displaying text
+
+Following methods are taken from the (Adafruit-GFX-Lib)[https://github.com/adafruit/adafruit-gfx-library]. Refer to `Adafruit-GFX-Library/src/Adafruit_GFX.cpp`.
+
+If any string or char drawing goes beyond the limits of the fxbuf it is clipped.
+The built-in `FreeMono9pt7b` font is used by default.
+
+- `load_font(string font_name)`
+  Selects the built-in `FreeMono9pt7b` font or imports a converted font module
+  from `ALTRAassets.fonts` on the MPY root filesystem. Pass the module name
+  without the `.py` suffix, for example `fx.load_font("FreeSans12pt7b")`.
+  Successfully loaded external fonts are cached and reused by later calls,
+  including calls from other `fxbuf` instances. The cache keeps every loaded
+  font in RAM for the lifetime of the program, so loading too many fonts can
+  use a significant amount of memory. Missing files and invalid font data
+  raise an exception.
+
+- `set_font(string font_name)`
+  Alias for `load_font()`.
+
+Adafruit GFX font headers can be converted to runtime-loadable Python modules:
+
+```sh
+python3 ALTRAassets/fonts/convert_gfxfont.py <source-font-dir> --all \
+  --output-dir ALTRAassets/fonts
+```
+
+`FreeMono9pt7b` is also available as a Python module, though its built-in copy
+is selected by default. Font license and attribution files are included in the
+font directory.
+
+- `draw_char(int16_t x, int16_t y, uint16_t c, uint16_t color, uint16_t bg, uint8_t size)`
+
+- `draw_char(int16_t x, int16_t y, uint16_t c, uint16_t color, uint16_t bg, uint8_t size_x, uint8_t size_y)`
+
+- `set_text_size(uint8_t s)`
+
+- `set_text_size(uint8_t sx, uint8_t sy)`
+
+Following method is taken from (TFT_eSPI)[https://github.com/Bodmer/TFT_espi], refer to `TFT_eSPI/TFT_eSPI.cpp`, line 5502.
+
+- `int16_t draw_string(const char *string, int32_t poX, int32_t poY)`
+  Write a string to fx buffer and return the y-coordinate, where the text ends.
 
 ### The fxbuf image-data format
 
@@ -63,7 +161,7 @@ Is described in ALTRAimagesuite, located in
 
 ## class fxbufset
 
-Holds an array of references to fxbuf objects. Each object may have its own width and height. 
+Holds an array of references to fxbuf objects. Each object may have its own width and height.
 
 ### Constants
 
@@ -82,28 +180,28 @@ Holds an array of references to fxbuf objects. Each object may have its own widt
 
 ### Methods
 
-- `add_fxbuf(fxbuf_object)`  
+- `add_fxbuf(fxbuf_object)`
   adds an existing RGB565 fxbuf to fbufs, increments count, and returns true on success.
 
-- `set_fxbuf(fxbuf, index)`  
-  replaces the fxbuf at index, returning true on success or false when the object is not a framebuffer. 
+- `set_fxbuf(fxbuf, index)`
+  replaces the fxbuf at index, returning true on success or false when the object is not a framebuffer.
 
-- `get_count()`  
-  return how many fxbufs are in the array. 
-  
-- `get_fxbuf(index)`  
-  return the fxbuf with index from the array 
-  
-- `load_fxbuf(string filename, int index, bool swap_endian=False)`  
+- `get_count()`
+  return how many fxbufs are in the array.
+
+- `get_fxbuf(index)`
+  return the fxbuf with index from the array
+
+- `load_fxbuf(string filename, int index, bool swap_endian=False)`
   loads an fxbuf and inserts it at index, or appends when index equals the current count.
 
-- `save_fxbuf(string filename, int index, bool swap_endian=False)`  
+- `save_fxbuf(string filename, int index, bool swap_endian=False)`
   saves the fxbuf from index to file.
 
-- `load_fxbufset(string filename, ..., bool swap_endian=False)`  
+- `load_fxbufset(string filename, ..., bool swap_endian=False)`
   class method that loads the given files in order and returns a new fxbufset.
 
-- `save_fxbufset(string filename, bool swap_endian=False)`  
+- `save_fxbufset(string filename, bool swap_endian=False)`
   saves all fxbuffers with a zero-based suffix of the format '_000' (underscore and three digits).
 
 ## common class altra.types
@@ -111,21 +209,21 @@ Holds an array of references to fxbuf objects. Each object may have its own widt
  The module `altra.types` contains:
 
 - `point(x, y)` with mutable integer `x` and `y` attributes.
-  
+
 - `box(p1, p2, p3, p4)` with four point attributes and a tuple-valued `points` attribute.
-  
-- `poly(points)` with a mutable list-valued `points` attribute containing point objects. 
+
+- `poly(points)` with a mutable list-valued `points` attribute containing point objects.
 
 In Python an import could look like this:
-```python 
-import altra.types as tp 
+```python
+import altra.types as tp
 ...
 my_point = tp.point(10, 20)
 ```
 
 ## class sprite
 
-Imported by `altra.sprite`. A sprite represents a graphical object, that will be displayed at distinct coordinates with a distinct rotation.  
+Imported by `altra.sprite`. A sprite represents a graphical object, that will be displayed at distinct coordinates with a distinct rotation.
 (rotation of sprites is not implemented by now!)
 
 ### Constants
@@ -134,7 +232,7 @@ Imported by `altra.sprite`. A sprite represents a graphical object, that will be
 
 ### Enums
 
-- `ALIGNMENT_ENUM`  
+- `ALIGNMENT_ENUM`
   UP_LEFT = 0, UP_RIGHT, CENTER, LO_LEFT, LO_RIGHT
 
 ### Attributes
@@ -154,40 +252,40 @@ Imported by `altra.sprite`. A sprite represents a graphical object, that will be
 
 ### Methods
 
-- `sprite(fxbufset)`  
-  Constructor, takes in an instance of a fxbufset.  
-  Must be called like this: 
+- `sprite(fxbufset)`
+  Constructor, takes in an instance of a fxbufset.
+  Must be called like this:
   ```python
   my_sprite = altra.sprite(fxbufset)
   ```
   Initial values: id is unique and auto-generated; pos is point(0, 0), z_coord, rotation, collis_group and fx_idx are zero, scale is 1.0, auto_anim is false. The sprite has no collision polygon of its own: `get_collis_box()` and `set_collis_box(value)` access the polygon on its current fxbuf. Changing `fx_idx` selects that fxbuf's polygon.
 
-- get_name()`  
-  returns the stored name as a string. 
-  
--`set_name(value)`  
+- get_name()`
+  returns the stored name as a string.
+
+-`set_name(value)`
   accepts a string and truncates it to fit the 16-byte buffer, without splitting a UTF-8
 character.
 
-- `move(x, y)`  
+- `move(x, y)`
   adds the signed integer offsets to the current position.
 
-- `set_pos(point)`  
+- `set_pos(point)`
   puts the sprite immediately to a new position.
-  
-- `set_z_coord(int layer)`  
+
+- `set_z_coord(int layer)`
   the z-coordinate determines in which order the sprites are drawn to the fxbuf. Sprites with lower values are drawn first, so that they are overlaid by those with higher values.
 
-- `set_collis_box`  
+- `set_collis_box`
   set the collision-box polygon. This polygon must be convex and is used by Ent and Sta collision calculation. If no points are given, the object is ignored by these two methods.
 
-- `set_fx_idx`  
-  sets directly the index of the fxbuf in the fxbufset, that will be shown. 
+- `set_fx_idx`
+  sets directly the index of the fxbuf in the fxbufset, that will be shown.
 
-- `inc_fx_idx()`  
+- `inc_fx_idx()`
   increments fx_idx by one, with auto wrap-around; raises ValueError for an empty fxset.
-  
-- `dec_fx_idx()`  
+
+- `dec_fx_idx()`
   decrements fx_idx by one, with auto wrap-around; raises ValueError for an empty fxset.
 
 
@@ -204,7 +302,7 @@ It communicates with the xserv module, and negotiates the double buffer switchin
 ### Enums
 
 - (none)
-  
+
 ### Attributes
 
 | Name        | get | set | Type | Description                                           |
@@ -223,7 +321,7 @@ It communicates with the xserv module, and negotiates the double buffer switchin
 
 ### Methods
 
-- `canvas(xserv, bkg_col=0)`  
+- `canvas(xserv, bkg_col=0)`
   Constructor. Pass an initialized `altra.xserv` instance; call `xserv.startx()`
   first so the canvas dimensions can be taken from its display. The xserv owns
   the two framebuffers; canvas does not allocate or swap them.
@@ -231,37 +329,37 @@ It communicates with the xserv module, and negotiates the double buffer switchin
 - `get_content()`
   Returnes the list of sprites
 
-- `get_count()`  
+- `get_count()`
   Returnes how many items are in the list of sprites
-  
-- `(bool) cycle(timeout_ms)`  
+
+- `(bool) cycle(timeout_ms)`
   Does the render and check collision cycle and returns `true` on success. The argument `timeout_ms` is given to `await_transfer(timeout_ms)`. If it fails `false` is returned.
 
-- `render()`  
+- `render()`
   Part one of canvas.cycle(). Copies the sprite objects into the current render
   fxbuf owned by xserv, then calls `xserv.is_new_frame()` to publish the frame.
 
-  It fills the render-buffer with `bkg_col` and blits each sprite's selected fxbuf at its position, from content item 0 upward.  
-  
-- `do_collision_detection()`  
-  Part two of the canvas.cycle(). Does the collision check loop. First it calls `do_aabb_detection()`, the result goes into any further detection. Then `do_sta_detection(pairs)`, `do_ent_detection(pairs` and `do_pixelwise_detection(pairs)` are called and their results are written into the corresponding colls_* list.  
+  It fills the render-buffer with `bkg_col` and blits each sprite's selected fxbuf at its position, from content item 0 upward.
+
+- `do_collision_detection()`
+  Part two of the canvas.cycle(). Does the collision check loop. First it calls `do_aabb_detection()`, the result goes into any further detection. Then `do_sta_detection(pairs)`, `do_ent_detection(pairs` and `do_pixelwise_detection(pairs)` are called and their results are written into the corresponding colls_* list.
   This function takes respect of the flags enable_*. If any flag is false, the corresponding collision detection is not carried out. If AABB collision detection is disabled, all others are also disabled, regardless of how their respective switches are set.
 
-- `(fxbuf) await_transfer(timeout_ms)`  
+- `(fxbuf) await_transfer(timeout_ms)`
   Part three. Waits for xserv to finish transferring the frame and returns the
   render fxbuf for the next frame, or `None` on timeout. A zero timeout only
   checks whether the transfer has completed.
 
-- `add_sprite(sprite)`  
-  inserts a sprite into `content` in ascending z_coord order and updates count. If two sprites have the same z_coord, the newly added one is placed behind the existing sprite. 
+- `add_sprite(sprite)`
+  inserts a sprite into `content` in ascending z_coord order and updates count. If two sprites have the same z_coord, the newly added one is placed behind the existing sprite.
 
-- `reorder_objects()`  
-  sorts content in ascending z_coord order, preserving the existing order of sprites with equal z_coord.  
+- `reorder_objects()`
+  sorts content in ascending z_coord order, preserving the existing order of sprites with equal z_coord.
 
-- `(sprite) find_content_by_name(string name)`  
+- `(sprite) find_content_by_name(string name)`
   Iterates through `contents` and returnes the object, matching `sprite.name`.
 
-- `(sprite) find_content_by_id(int id)`  
+- `(sprite) find_content_by_id(int id)`
   Iterates through `contents` and returnes the object, matching `sprite.id`.
 
 ## How it works
@@ -272,16 +370,16 @@ Sprites fully outside the canvas are skipped; partially visible sprites are clip
 
 Collision checks only consider sprites with the same `collis_group`. The first stage, Axis Aligned Bounding Box Test, uses each selected fxbuf's width and height at the sprite's position to find candidate pairs. Touching AABBs are included.
 
-`do_aabb_detection()` compares all sprite pairs and returns a list of `(sprite_a, sprite_b)` tuples whose AABBs overlap. `do_sat_detection(pairs)` and `do_ent_detection(pairs)` apply respectively the Separating Axis Theorem and Edge Normal (Half-Space) Test to candidate pairs, returning a list of intersecting sprite pairs. Touching polygons count as intersecting.  
+`do_aabb_detection()` compares all sprite pairs and returns a list of `(sprite_a, sprite_b)` tuples whose AABBs overlap. `do_sat_detection(pairs)` and `do_ent_detection(pairs)` apply respectively the Separating Axis Theorem and Edge Normal (Half-Space) Test to candidate pairs, returning a list of intersecting sprite pairs. Touching polygons count as intersecting.
 
-The SAT and ENT detection use the `collis_box` polygon, stored in each fxbuf. 
-A `collis_box` on the current fxbuf contains a convex polygon in counter-clockwise order, with points relative to the sprite position. An empty `collis_box` means that this fxbuf does not collide to any other object. 
+The SAT and ENT detection use the `collis_box` polygon, stored in each fxbuf.
+A `collis_box` on the current fxbuf contains a convex polygon in counter-clockwise order, with points relative to the sprite position. An empty `collis_box` means that this fxbuf does not collide to any other object.
 
 This is useful, for example, when a ship is hit by a missile and the explosion animation is going on. Only the first fxbuf of the sprite, the unharmed ship has a non-empty `collis_box`. All other frames `collis_box` are empty. So, once the explosion animation has begun, other objects can pass through it.
 
 `do_pixelwise_detection(pairs)` checks overlapping fxbuf pixels and returns pairs for which both pixels are non-transparent. The latest result lists are available through `get_aabb_collisions()`, `get_sta_collisions()`, `get_ent_collisions()`, and `get_pixelwise_collisions()`. Calling a `do_*_detection()` method also updates the corresponding stored result.
 
-Canvas attributes `enable_aabb`, `enable_sat`, `enable_ent`, and `enable_pixelwise` default to false. During `render()` (and therefore `cycle()`), if any flag is enabled, the canvas generates AABB candidate pairs once and invokes each enabled second-stage method with those candidates. The stored results are refreshed on each render; results for disabled detectors are empty. 
+Canvas attributes `enable_aabb`, `enable_sat`, `enable_ent`, and `enable_pixelwise` default to false. During `render()` (and therefore `cycle()`), if any flag is enabled, the canvas generates AABB candidate pairs once and invokes each enabled second-stage method with those candidates. The stored results are refreshed on each render; results for disabled detectors are empty.
 
 
 ## Backlog

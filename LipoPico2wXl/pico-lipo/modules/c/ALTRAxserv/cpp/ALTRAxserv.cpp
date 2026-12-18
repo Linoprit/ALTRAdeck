@@ -421,7 +421,7 @@ mp_obj_t altra_xserv_startx(size_t n_args, const mp_obj_t *pos_args,
     const char *display_type = mp_obj_str_get_str(self->display_type);
     char module_name[128];
     int module_name_len = snprintf(module_name, sizeof(module_name),
-        "ALTRAdrivers.%s", display_type);
+        "ALTRAassets.drivers.%s", display_type);
     if (module_name_len < 0
         || static_cast<size_t>(module_name_len) >= sizeof(module_name)) {
         mp_raise_ValueError(MP_ERROR_TEXT("display type name is too long"));
