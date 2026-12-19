@@ -189,24 +189,27 @@ static mp_obj_t altra_fxbuf_set_text_size_method(size_t n_args, const mp_obj_t *
 }
 static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(altra_fxbuf_set_text_size_obj, 2, 3,
     altra_fxbuf_set_text_size_method);
+static MP_DEFINE_CONST_FUN_OBJ_1(altra_fxbuf_get_line_height_obj,
+    altra_fxbuf_get_line_height);
 
 static mp_obj_t altra_fxbuf_draw_char_method(size_t n_args, const mp_obj_t *args) {
-    altra_fxbuf_draw_char(args[0], mp_obj_get_int(args[1]), mp_obj_get_int(args[2]),
+    return mp_obj_new_int(altra_fxbuf_draw_char(args[0],
+        mp_obj_get_int(args[1]), mp_obj_get_int(args[2]),
         mp_obj_get_int(args[3]), mp_obj_get_int(args[4]), mp_obj_get_int(args[5]),
-        n_args == 7 ? mp_obj_get_int(args[6]) : mp_obj_get_int(args[6]),
-        n_args == 8 ? mp_obj_get_int(args[7]) : mp_obj_get_int(args[6]));
-    return mp_const_none;
+        mp_obj_get_int(args[6]),
+        n_args == 8 ? mp_obj_get_int(args[7]) : mp_obj_get_int(args[6])));
 }
 static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(altra_fxbuf_draw_char_obj, 7, 8,
     altra_fxbuf_draw_char_method);
 
 static mp_obj_t altra_fxbuf_draw_string_method(size_t n_args,
     const mp_obj_t *args) {
-    (void)n_args;
     return altra_fxbuf_draw_string(args[0], args[1], mp_obj_get_int(args[2]),
-        mp_obj_get_int(args[3]));
+        mp_obj_get_int(args[3]),
+        n_args >= 5 ? mp_obj_get_int(args[4]) : 0xffff,
+        n_args == 6 ? mp_obj_get_int(args[5]) : 0);
 }
-static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(altra_fxbuf_draw_string_obj, 4, 4,
+static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(altra_fxbuf_draw_string_obj, 4, 6,
     altra_fxbuf_draw_string_method);
 
 static const mp_rom_map_elem_t altra_fxbuf_locals_table[] = {
@@ -240,6 +243,7 @@ static const mp_rom_map_elem_t altra_fxbuf_locals_table[] = {
     { MP_ROM_QSTR(MP_QSTR_set_font), MP_ROM_PTR(&altra_fxbuf_load_font_obj) },
     { MP_ROM_QSTR(MP_QSTR_draw_char), MP_ROM_PTR(&altra_fxbuf_draw_char_obj) },
     { MP_ROM_QSTR(MP_QSTR_set_text_size), MP_ROM_PTR(&altra_fxbuf_set_text_size_obj) },
+    { MP_ROM_QSTR(MP_QSTR_get_line_height), MP_ROM_PTR(&altra_fxbuf_get_line_height_obj) },
     { MP_ROM_QSTR(MP_QSTR_draw_string), MP_ROM_PTR(&altra_fxbuf_draw_string_obj) },
 };
 static MP_DEFINE_CONST_DICT(altra_fxbuf_locals, altra_fxbuf_locals_table);

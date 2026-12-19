@@ -16,6 +16,8 @@ typedef struct _altra_canvas_obj_t {
     mp_obj_t ent_collision;
     mp_obj_t pixelwise_collision;
     mp_obj_t xserv;
+    mp_obj_t render_buf;
+    bool frame_pending;
     bool enable_aabb;
     bool enable_sta;
     bool enable_ent;
@@ -41,6 +43,7 @@ mp_obj_t altra_canvas_get_sta_collisions(mp_obj_t self_in);
 mp_obj_t altra_canvas_get_ent_collisions(mp_obj_t self_in);
 mp_obj_t altra_canvas_get_pixelwise_collisions(mp_obj_t self_in);
 mp_obj_t altra_canvas_render(mp_obj_t self_in);
+mp_obj_t altra_canvas_do_collision_detection(mp_obj_t self_in);
 mp_obj_t altra_canvas_await_transfer(mp_obj_t self_in, mp_obj_t timeout_in);
 mp_obj_t altra_canvas_do_aabb_detection(mp_obj_t self_in);
 mp_obj_t altra_canvas_do_sta_detection(mp_obj_t self_in, mp_obj_t pairs_in);

@@ -673,6 +673,11 @@ mp_obj_t altra_fxbuf_set_text_size(mp_obj_t self_in, mp_obj_t sx_in,
     return mp_const_none;
 }
 
+mp_obj_t altra_fxbuf_get_line_height(mp_obj_t self_in) {
+    altra_fxbuf_obj_t *self = altra_fxbuf_from_obj(self_in);
+    return mp_obj_new_int(self->font_y_advance * self->text_size_y);
+}
+
 static const uint8_t altra_fxbuf_font5x7[][5] = {
     {0x00,0x00,0x00,0x00,0x00}, {0x00,0x00,0x5f,0x00,0x00},
     {0x00,0x07,0x00,0x07,0x00}, {0x14,0x7f,0x14,0x7f,0x14},
@@ -750,7 +755,7 @@ static bool altra_fxbuf_get_glyph(altra_fxbuf_obj_t *self, mp_uint_t character,
     return true;
 }
 
-void altra_fxbuf_draw_char(mp_obj_t self_in, mp_int_t x, mp_int_t y,
+mp_int_t altra_fxbuf_draw_char(mp_obj_t self_in, mp_int_t x, mp_int_t y,
     mp_uint_t c, mp_int_t color, mp_int_t bg, mp_uint_t size_x,
     mp_uint_t size_y) {
     if (size_x == 0) size_x = 1;
@@ -774,10 +779,10 @@ void altra_fxbuf_draw_char(mp_obj_t self_in, mp_int_t x, mp_int_t y,
                 }
             }
         }
-        return;
+        return (mp_int_t)glyph.x_advance * (mp_int_t)size_x;
     }
     if (self->font != NULL || self->font_bitmap != mp_const_none) {
-        return;
+        return 6 * (mp_int_t)size_x;
     }
     mp_uint_t index = c >= 32 && c < 127 ? c - 32 : 0;
     for (mp_uint_t column = 0; column < 5; ++column) {
@@ -798,27 +803,24 @@ void altra_fxbuf_draw_char(mp_obj_t self_in, mp_int_t x, mp_int_t y,
             altra_fxbuf_set_pixel(self, x + 5 * size_x + sx, y + row, bg);
         }
     }
+    return 6 * (mp_int_t)size_x;
 }
 
 mp_obj_t altra_fxbuf_draw_string(mp_obj_t self_in, mp_obj_t string_in,
-    mp_int_t x, mp_int_t y) {
+    mp_int_t x, mp_int_t y, mp_int_t color, mp_int_t bg) {
     size_t length;
     const char *text = mp_obj_str_get_data(string_in, &length);
     altra_fxbuf_obj_t *self = altra_fxbuf_from_obj(self_in);
-    mp_uint_t px = x;
+    mp_int_t px = x;
+    mp_int_t string_width = 0;
     for (size_t i = 0; i < length; ++i) {
         unsigned char c = (unsigned char)text[i];
-        altra_fxbuf_draw_char(self_in, px, y, c, 0xffff, 0,
+        mp_int_t advance = altra_fxbuf_draw_char(self_in, px, y, c, color, bg,
             self->text_size_x, self->text_size_y);
-        const uint8_t *bitmap;
-        altra_gfxglyph_t glyph;
-        if (altra_fxbuf_get_glyph(self, c, &bitmap, &glyph)) {
-            px += glyph.x_advance * self->text_size_x;
-        } else {
-            px += 6 * self->text_size_x;
-        }
+        px += advance;
+        string_width += advance;
     }
-    return mp_obj_new_int(y + self->font_y_advance * self->text_size_y);
+    return mp_obj_new_int(string_width);
 }
 
 mp_obj_t altra_fxbuf_make_new(const mp_obj_type_t *type, size_t n_args,

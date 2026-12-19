@@ -9,7 +9,11 @@ def load_font_data(name):
     if name.endswith(".py"):
         name = name[:-3]
     if not name or not all(
-        character.isalnum() or character == "_" for character in name
+        "0" <= character <= "9"
+        or "A" <= character <= "Z"
+        or "a" <= character <= "z"
+        or character == "_"
+        for character in name
     ):
         raise ValueError("font name must be a module name")
 

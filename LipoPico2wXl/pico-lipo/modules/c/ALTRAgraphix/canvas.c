@@ -17,6 +17,8 @@ static MP_DEFINE_CONST_FUN_OBJ_1(altra_canvas_get_ent_collisions_obj,
 static MP_DEFINE_CONST_FUN_OBJ_1(altra_canvas_get_pixelwise_collisions_obj,
     altra_canvas_get_pixelwise_collisions);
 static MP_DEFINE_CONST_FUN_OBJ_1(altra_canvas_render_obj, altra_canvas_render);
+static MP_DEFINE_CONST_FUN_OBJ_1(altra_canvas_do_collision_detection_obj,
+    altra_canvas_do_collision_detection);
 static MP_DEFINE_CONST_FUN_OBJ_2(altra_canvas_await_transfer_obj,
     altra_canvas_await_transfer);
 static MP_DEFINE_CONST_FUN_OBJ_1(altra_canvas_do_aabb_detection_obj,
@@ -48,6 +50,8 @@ static const mp_rom_map_elem_t altra_canvas_locals_table[] = {
     { MP_ROM_QSTR(MP_QSTR_get_pixelwise_collisions),
         MP_ROM_PTR(&altra_canvas_get_pixelwise_collisions_obj) },
     { MP_ROM_QSTR(MP_QSTR_render), MP_ROM_PTR(&altra_canvas_render_obj) },
+    { MP_ROM_QSTR(MP_QSTR_do_collision_detection),
+        MP_ROM_PTR(&altra_canvas_do_collision_detection_obj) },
     { MP_ROM_QSTR(MP_QSTR_await_transfer), MP_ROM_PTR(&altra_canvas_await_transfer_obj) },
     { MP_ROM_QSTR(MP_QSTR_do_aabb_detection),
         MP_ROM_PTR(&altra_canvas_do_aabb_detection_obj) },

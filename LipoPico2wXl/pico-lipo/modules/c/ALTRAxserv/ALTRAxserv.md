@@ -87,10 +87,13 @@ Discussion: Do we need a special REPL-mode instead of TEXT?
 - `(fxbuf or None) await_transfer(timeout_ms)`  
   Waits for the published frame transfer to finish and returns the next render
   framebuffer. Returns `None` on timeout. A zero timeout only checks whether
-  the transfer has completed; negative timeouts raise `ValueError`.
+  the transfer has completed; negative timeouts raise `ValueError`. If it
+  times out, call `await_transfer()` again to keep waiting; do not publish
+  another frame until the pending transfer completes.
 
 - `is_new_frame()`
-  Call, when your application has done drawing into the render-buffer.
+  Publish the completed render buffer and start its transfer. Call once after
+  drawing; then wait for the transfer with `await_transfer()`.
 
 - `write_data((bytes) data)` 
   Data to transmit. DataCommand line is high.
@@ -155,16 +158,28 @@ The xserv utilizes owns two framebuffers: an object buffer rendered by `render()
 
 The buffers are altra.fxbuffers, defined in ALTRAgraphix. 
 
-Usually an ALTRAgraphix.canvas class connects to the xserv and communicates with it.  
+Usually an ALTRAgraphix.canvas class connects to the xserv and communicates
+with it. `canvas.render()` only draws into the current render buffer.
+`canvas.cycle(timeout_ms)` then performs enabled collision checks and calls
+`canvas.await_transfer(timeout_ms)`. The canvas await method signals the
+rendered frame with `xserv.is_new_frame()`, waits for its transfer and buffer
+swap with `xserv.await_transfer(timeout_ms)`, stores the returned render buffer
+for the next frame, and returns `True` on success or `False` on timeout.
 
-An instance of a canvas class resides in the user-programm. When frame calculation is done, 
-canvas.cycle(timeout_ms) is called, which itself calls xserv.await_transfer(timeout_ms) to get the render-buffer. This function blocks, until the ongoing transfer of the other buffer is finished, or timeout_ms has occoured. 
+For direct xserv use, draw into `xserv.get_renderbuf()`, call
+`xserv.is_new_frame()` to publish that buffer, then call
+`xserv.await_transfer(timeout_ms)` to wait for the transfer and get the next
+render buffer. `xserv.await_transfer()` alone only waits; it does not publish
+a frame. Use either the canvas-managed flow or the direct xserv sequence, not
+both for the same frame; the canvas tracks its current render-buffer reference.
 
-When rendering is done, canvas.cycle calls `xserv.is_new_frame()`, to signal that the double buffer can be switched and xserv should start to do the display transfer.
+The user program then calculates the next frame, moves sprites, checks
+collisions and so on, and calls `canvas.cycle()` again.
 
-The user programm then calculates the next frame, moves sprites, checks collisions and so on and again calls canvas.cycle. 
-
-So canvas.cycle is the fire and forget, usually used. But if one wants to make computing time measurments the functions xserv.await_transfer(timeout_ms) and xserv.is_new_frame() could be called instead.
+So `canvas.cycle()` is the fire-and-forget convenience method, usually used.
+For timing measurements, call `canvas.render()`, perform collision checks,
+then call `canvas.await_transfer(timeout_ms)`. Direct xserv calls can be used
+when the application manages its own render buffer and publication.
 
 The user code with a standard cycle could look like this:
 ```python
@@ -173,14 +188,14 @@ while true:
   my_sprite0.move(1, 1)
   my_sprite1.move(2, -3)
 
-  # draw the sprites into the xserv fxbuffer
+  # render, check collisions, publish, and wait for the frame transfer
   success = my_canvas.cycle(timeout_ms)
 
   if not success:
     print("Timed out waiting for display transfer.")
     break
 
-  # test collisions
+  # consume the collision results
   aabb_collisions = my_canvas.get_aabb_detection()
   ent_collisions = my_canvas.get_ent_detection(aabb_collisions)
   # ...
@@ -193,19 +208,19 @@ And like this, if the user wants to measure timings
 while true:
   bullet.move(0, 2)  # move some sprite
 
-  my_canvas.render() # draw to xserv
+  my_canvas.render() # draw into the current render buffer
 
   start = ticks_ms() # measure timing
   aabb_collisions = my_canvas.do_aabb_detection()
   end = ticks_ms()
   aabb_time = end - start
 
-  # signal xserv, that rendering is done. 
-  # canvas will get the other fxbuf after transfer.
+  # publish the frame and wait; canvas updates its render-buffer reference.
   if not my_canvas.await_transfer(1000):
     print("Timed out waiting for display transfer.")
     break
 ```
+
 
 ### XMODE_GFXT Graphic mode with display touch
 

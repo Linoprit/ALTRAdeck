@@ -5,7 +5,8 @@ MODULES_LOCAL = "$(BOARD_DIR)/../../modules/python"
 # SD Card
 require("sdcard")
 
-freeze(MODULES_PY, "gfx_pack.py")
+# HG: removed.
+# freeze(MODULES_PY, "gfx_pack.py")
 
 freeze(MODULES_PY, "pimoroni.py")
 freeze(MODULES_PY, "boot.py")

@@ -36,7 +36,7 @@ Each fxbuf also owns a `collis_box` poly, initially empty. The polygon is saved 
 - `get_raw()`
   returns the backing bytearray. There is no format or stride parameter.
 
-- `trans_col` is an RGB888 transparency key, initialized to black and accessed through      `get_trans_col()` and `set_trans_col(value)`.
+- `trans_col` is an RGB888 transparency key, initialized to black and accessed through `get_trans_col()` and `set_trans_col(value)`.
 
 - `get_collis_box()` and `set_collis_box(value)`
   Access the collision box. If no points are set, no collision detection is done for this object.
@@ -58,8 +58,6 @@ Each fxbuf also owns a `collis_box` poly, initially empty. The polygon is saved 
 
 - `to_color(red, green, blue)`
   packs three 0–255 RGB channels into an RGB888 integer (`0xRRGGBB`).
-
-
 
 - `scroll(int x, int y)`
   scrolls the contents of the buffer by x and y pixel. Positive values scroll in direction of the coordinate system of the fxbuf,  negative values scroll it in the opposite direction. The contents, moved outside are deleted, respectively overwritten.
@@ -136,22 +134,54 @@ python3 ALTRAassets/fonts/convert_gfxfont.py <source-font-dir> --all \
   --output-dir ALTRAassets/fonts
 ```
 
+The fixed-height bitmap and RLE fonts from TFT_eSPI can also be converted:
+
+```sh
+python3 ALTRAassets/fonts/convert_tft_espi_fonts.py <source-font-dir> \
+  ALTRAassets/fonts Font16 Font32rle Font64rle Font72rle Font72x53rle Font7srle
+```
+
 `FreeMono9pt7b` is also available as a Python module, though its built-in copy
 is selected by default. Font license and attribution files are included in the
 font directory.
 
-- `draw_char(int16_t x, int16_t y, uint16_t c, uint16_t color, uint16_t bg, uint8_t size)`
+- `int draw_char(int16_t x, int16_t y, uint16_t c, uint16_t color, uint16_t bg, uint8_t size)`
 
-- `draw_char(int16_t x, int16_t y, uint16_t c, uint16_t color, uint16_t bg, uint8_t size_x, uint8_t size_y)`
+- `int draw_char(int16_t x, int16_t y, uint16_t c, uint16_t color, uint16_t bg, uint8_t size_x, uint8_t size_y)`
+  Draws the character and returns its horizontal advance in pixels, including
+  horizontal text scaling. Use the returned width to position the next
+  character.
 
 - `set_text_size(uint8_t s)`
 
 - `set_text_size(uint8_t sx, uint8_t sy)`
 
+- `get_line_height()`
+  Returns the current font's vertical line advance in pixels, multiplied by
+  the current vertical text size. This value is independent of the string
+  being drawn and can be used as the vertical scroll step for terminal-style
+  text.
+
 Following method is taken from (TFT_eSPI)[https://github.com/Bodmer/TFT_espi], refer to `TFT_eSPI/TFT_eSPI.cpp`, line 5502.
 
-- `int16_t draw_string(const char *string, int32_t poX, int32_t poY)`
-  Write a string to fx buffer and return the y-coordinate, where the text ends.
+- `int draw_string(const char *string, int32_t poX, int32_t poY, uint16_t color, uint16_t bg)`
+  Draws the string and returns its total horizontal advance in pixels,
+  including text scaling. Add the returned width to `poX` to position the next
+  string after it.
+  `color` sets the foreground color, as in `draw_char()`. If omitted, it
+  defaults to white (`0xffff`). `bg` sets the background color, as in
+  `draw_char()`. If omitted, it defaults to black (`0`).
+
+#### Converting fonts
+
+in ALTRAassets are some scripts to convert different font formats to the ALTRA format. 
+
+- `convert_ttf.py`  
+  python3 pico-lipo/modules/c/ALTRAassets/convert_ttf.py VCR_OSD_MONO_1.001.ttf --size 8 -o pico-lipo/modules/c/ALTRAassets/fonts/VcrOsdMono12.py
+
+  python3 convert_ttf.py ~/Downloads/VCR_OSD_MONO_1.001.ttf --size 14 -o ./fonts/vcr_osd_mono_14.py
+
+favourites: mono_terminal_10, pixeloperator_13
 
 ### The fxbuf image-data format
 
@@ -333,22 +363,28 @@ It communicates with the xserv module, and negotiates the double buffer switchin
   Returnes how many items are in the list of sprites
 
 - `(bool) cycle(timeout_ms)`
-  Does the render and check collision cycle and returns `true` on success. The argument `timeout_ms` is given to `await_transfer(timeout_ms)`. If it fails `false` is returned.
+  Renders the frame, updates enabled collision results, publishes the frame, and
+  waits for the transfer. Returns `true` on success or `false` on timeout. After
+  a timeout, wait with `await_transfer()` before rendering another frame.
 
 - `render()`
-  Part one of canvas.cycle(). Copies the sprite objects into the current render
-  fxbuf owned by xserv, then calls `xserv.is_new_frame()` to publish the frame.
-
-  It fills the render-buffer with `bkg_col` and blits each sprite's selected fxbuf at its position, from content item 0 upward.
+  Fills the current render buffer with `bkg_col` and blits each sprite's
+  selected fxbuf at its position, from content item 0 upward. It does not
+  publish the frame or wait for a transfer. It raises `RuntimeError` if the
+  previous frame transfer has not completed.
 
 - `do_collision_detection()`
-  Part two of the canvas.cycle(). Does the collision check loop. First it calls `do_aabb_detection()`, the result goes into any further detection. Then `do_sta_detection(pairs)`, `do_ent_detection(pairs` and `do_pixelwise_detection(pairs)` are called and their results are written into the corresponding colls_* list.
-  This function takes respect of the flags enable_*. If any flag is false, the corresponding collision detection is not carried out. If AABB collision detection is disabled, all others are also disabled, regardless of how their respective switches are set.
+  Updates the collision results according to the `enable_*` flags. AABB
+  detection supplies candidates for the enabled SAT, ENT, and pixelwise
+  checks; if AABB detection is disabled, the other checks are also skipped.
+  `cycle()` calls this after `render()`.
 
-- `(fxbuf) await_transfer(timeout_ms)`
-  Part three. Waits for xserv to finish transferring the frame and returns the
-  render fxbuf for the next frame, or `None` on timeout. A zero timeout only
-  checks whether the transfer has completed.
+- `(bool) await_transfer(timeout_ms)`
+  Publishes the rendered frame with `xserv.is_new_frame()`, waits for the
+  transfer and buffer swap, updates the canvas's current render buffer, and
+  returns `true` on success or `false` on timeout. After a timeout, call
+  `await_transfer()` again to continue waiting; do not render another frame
+  until the transfer completes.
 
 - `add_sprite(sprite)`
   inserts a sprite into `content` in ascending z_coord order and updates count. If two sprites have the same z_coord, the newly added one is placed behind the existing sprite.
@@ -379,7 +415,10 @@ This is useful, for example, when a ship is hit by a missile and the explosion a
 
 `do_pixelwise_detection(pairs)` checks overlapping fxbuf pixels and returns pairs for which both pixels are non-transparent. The latest result lists are available through `get_aabb_collisions()`, `get_sta_collisions()`, `get_ent_collisions()`, and `get_pixelwise_collisions()`. Calling a `do_*_detection()` method also updates the corresponding stored result.
 
-Canvas attributes `enable_aabb`, `enable_sat`, `enable_ent`, and `enable_pixelwise` default to false. During `render()` (and therefore `cycle()`), if any flag is enabled, the canvas generates AABB candidate pairs once and invokes each enabled second-stage method with those candidates. The stored results are refreshed on each render; results for disabled detectors are empty.
+Canvas attributes `enable_aabb`, `enable_sat`, `enable_ent`, and
+`enable_pixelwise` default to false. `do_collision_detection()` (and therefore
+`cycle()`) refreshes the stored results; `render()` does not run collision
+detection.
 
 
 ## Backlog

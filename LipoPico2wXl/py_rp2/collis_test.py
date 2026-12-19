@@ -76,7 +76,7 @@ def test_collision():
             for sprite1, sprite2 in pix_collisions:
                 print(f"pix obj {sprite1.get_name()} with {sprite2.get_name()}")
 
-        if not xs.await_transfer(1000):
+        if not my_canvas.await_transfer(1000):
             print("Timed out waiting for display transfer.")
             break
 

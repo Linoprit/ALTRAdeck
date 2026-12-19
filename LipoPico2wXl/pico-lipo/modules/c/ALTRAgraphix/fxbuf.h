@@ -104,11 +104,12 @@ void altra_fxbuf_fill_rotated_rect(mp_obj_t self_in, mp_int_t cx, mp_int_t cy,
 mp_obj_t altra_fxbuf_load_font(mp_obj_t self_in, mp_obj_t name_in);
 mp_obj_t altra_fxbuf_set_text_size(mp_obj_t self_in, mp_obj_t sx_in,
     mp_obj_t sy_in);
-void altra_fxbuf_draw_char(mp_obj_t self_in, mp_int_t x, mp_int_t y,
+mp_obj_t altra_fxbuf_get_line_height(mp_obj_t self_in);
+mp_int_t altra_fxbuf_draw_char(mp_obj_t self_in, mp_int_t x, mp_int_t y,
     mp_uint_t c, mp_int_t color, mp_int_t bg, mp_uint_t size_x,
     mp_uint_t size_y);
 mp_obj_t altra_fxbuf_draw_string(mp_obj_t self_in, mp_obj_t string_in,
-    mp_int_t x, mp_int_t y);
+    mp_int_t x, mp_int_t y, mp_int_t color, mp_int_t bg);
 bool altra_fxbuf_get_info(mp_obj_t obj, size_t *width, size_t *height);
 
 #if defined(__cplusplus)
