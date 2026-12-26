@@ -162,6 +162,7 @@ font directory.
   being drawn and can be used as the vertical scroll step for terminal-style
   text.
 
+
 Following method is taken from (TFT_eSPI)[https://github.com/Bodmer/TFT_espi], refer to `TFT_eSPI/TFT_eSPI.cpp`, line 5502.
 
 - `int draw_string(const char *string, int32_t poX, int32_t poY, uint16_t color, uint16_t bg)`

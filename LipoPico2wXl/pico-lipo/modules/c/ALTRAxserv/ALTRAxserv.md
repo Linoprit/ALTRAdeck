@@ -109,6 +109,9 @@ Discussion: Do we need a special REPL-mode instead of TEXT?
 - `end_transaction()`  
   Releases the displays spi. 
 
+- `switch_mode(xserv.mode mode)`  
+  Put xserv in a new display mode
+
 ## How it works
 
 ### Initialization
@@ -142,6 +145,8 @@ After display initialization, xserv creates two `altra.fxbuf` framebuffers.
 For each published frame the worker sends the complete framebuffer after
 issuing the display's memory-write command (`0x2c`); drivers must configure
 the full-screen address window during initialization and rotation changes.
+
+
 
 ### XMODE_NONE
 
@@ -228,6 +233,9 @@ ToDo
 
 
 ### XMODE_TEXT Text mode
+
+- No collision detection is done
+
 
 ToDo  
 The REPL mode.  

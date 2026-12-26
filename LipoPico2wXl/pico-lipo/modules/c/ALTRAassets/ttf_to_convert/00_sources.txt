@@ -1,0 +1,6 @@
+Fonts taken from:
+
+https://www.dafont.com/bitmap.php
+- minecraft
+- vcr_osd_mono
+

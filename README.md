@@ -17,6 +17,7 @@ Requirements
 - load programs from a storage-like medium – SD card, flash file system, etc.
 - keyboard and display to operate without PC
 - Micropython does most of the job out of the box.
+- Could be built of parts, lying around. "Sunday afternoon crash scenario".
 
 Why playing is so important:
 - The urge to play drives us

@@ -1,0 +1,9 @@
+# Source - https://stackoverflow.com/a/61820136
+# Posted by A. Teng Huat
+# Retrieved 2026-12-24, License - CC BY-SA 4.0
+
+root = true
+
+[*.py] # extensions of the files
+indent_style = tab
+indent_size = 2
