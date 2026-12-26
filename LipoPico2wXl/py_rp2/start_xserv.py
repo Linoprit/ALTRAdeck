@@ -21,7 +21,7 @@ xs = xserv(
 )
 
 # 3. Start the display server (rotation: 0, 90, 180, or 270)
-xs.startx(rotation=90, xmode=xserv.XMODE_GFXP)
+xs.startx(rotation=90, xmode=xserv.XMODE_TEXT)
 xs.backlight_on()
 
 # in Application 

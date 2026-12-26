@@ -14,7 +14,7 @@ extern "C" {
 #include "py/misc.h"
 
 #include "fxbuf.h"
-#include "../../ALTRAassets/fonts/FreeMono9pt7b.afont.h"
+#include "../../ALTRAassets/fonts/mono_terminal_10_builtin.h"
 
 extern const mp_obj_type_t mp_type_point;
 extern const mp_obj_type_t mp_type_poly;
@@ -28,12 +28,12 @@ static mp_obj_t altra_fxbuf_wrap(mp_obj_t buffer, size_t width, size_t height) {
     self->collis_box = mp_call_function_1(MP_OBJ_FROM_PTR(&mp_type_poly),
         mp_obj_new_list(0, NULL));
     self->font_name = mp_const_none;
-    self->font = &FreeMono9pt7b;
+    self->font = &mono_terminal_10_font;
     self->font_bitmap = mp_const_none;
     self->font_glyph_data = mp_const_none;
-    self->font_first = self->font->first;
-    self->font_last = self->font->last;
-    self->font_y_advance = self->font->y_advance;
+    self->font_first = mono_terminal_10_font.first;
+    self->font_last = mono_terminal_10_font.last;
+    self->font_y_advance = mono_terminal_10_font.y_advance;
     self->text_size_x = 1;
     self->text_size_y = 1;
     return MP_OBJ_FROM_PTR(self);
@@ -599,9 +599,9 @@ mp_obj_t altra_fxbuf_load_font(mp_obj_t self_in, mp_obj_t name_in) {
     }
 
     altra_fxbuf_obj_t *self = altra_fxbuf_from_obj(self_in);
-    if (length == strlen("FreeMono9pt7b")
-        && memcmp(name, "FreeMono9pt7b", length) == 0) {
-        self->font = &FreeMono9pt7b;
+    if (length == strlen("mono_terminal_10")
+        && memcmp(name, "mono_terminal_10", length) == 0) {
+        self->font = &mono_terminal_10_font;
         self->font_bitmap = mp_const_none;
         self->font_glyph_data = mp_const_none;
         self->font_first = self->font->first;

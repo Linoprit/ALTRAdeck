@@ -20,6 +20,8 @@ static MP_DEFINE_CONST_FUN_OBJ_1(altra_xserv_backlight_off_obj,
 static MP_DEFINE_CONST_FUN_OBJ_1(altra_xserv_reset_obj, altra_xserv_reset);
 static MP_DEFINE_CONST_FUN_OBJ_2(altra_xserv_set_rotation_obj,
     altra_xserv_set_rotation);
+static MP_DEFINE_CONST_FUN_OBJ_2(altra_xserv_switch_mode_obj,
+    altra_xserv_switch_mode);
 static MP_DEFINE_CONST_FUN_OBJ_2(altra_xserv_write_data_obj,
     altra_xserv_write_data);
 static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(altra_xserv_write_command_obj,
@@ -47,6 +49,8 @@ static const mp_rom_map_elem_t altra_xserv_locals_table[] = {
     { MP_ROM_QSTR(MP_QSTR_reset), MP_ROM_PTR(&altra_xserv_reset_obj) },
     { MP_ROM_QSTR(MP_QSTR_set_rotation),
         MP_ROM_PTR(&altra_xserv_set_rotation_obj) },
+    { MP_ROM_QSTR(MP_QSTR_switch_mode),
+        MP_ROM_PTR(&altra_xserv_switch_mode_obj) },
     { MP_ROM_QSTR(MP_QSTR_write_data), MP_ROM_PTR(&altra_xserv_write_data_obj) },
     { MP_ROM_QSTR(MP_QSTR_write_command),
         MP_ROM_PTR(&altra_xserv_write_command_obj) },

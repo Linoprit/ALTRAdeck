@@ -112,12 +112,12 @@ For the following methods refer to
 Following methods are taken from the (Adafruit-GFX-Lib)[https://github.com/adafruit/adafruit-gfx-library]. Refer to `Adafruit-GFX-Library/src/Adafruit_GFX.cpp`.
 
 If any string or char drawing goes beyond the limits of the fxbuf it is clipped.
-The built-in `FreeMono9pt7b` font is used by default.
+The built-in `mono_terminal_10` font is used by default.
 
 - `load_font(string font_name)`
-  Selects the built-in `FreeMono9pt7b` font or imports a converted font module
-  from `ALTRAassets.fonts` on the MPY root filesystem. Pass the module name
-  without the `.py` suffix, for example `fx.load_font("FreeSans12pt7b")`.
+  Selects the built-in `mono_terminal_10` font or imports a converted font
+  module from `ALTRAassets.fonts` on the MPY root filesystem. Pass the module
+  name without the `.py` suffix, for example `fx.load_font("FreeSans12pt7b")`.
   Successfully loaded external fonts are cached and reused by later calls,
   including calls from other `fxbuf` instances. The cache keeps every loaded
   font in RAM for the lifetime of the program, so loading too many fonts can
@@ -141,9 +141,9 @@ python3 ALTRAassets/fonts/convert_tft_espi_fonts.py <source-font-dir> \
   ALTRAassets/fonts Font16 Font32rle Font64rle Font72rle Font72x53rle Font7srle
 ```
 
-`FreeMono9pt7b` is also available as a Python module, though its built-in copy
-is selected by default. Font license and attribution files are included in the
-font directory.
+`mono_terminal_10` is compiled into fxbuf from `mono_terminal_10.py`; selecting
+it does not require loading the module from the filesystem. Font license and
+attribution files are included in the font directory.
 
 - `int draw_char(int16_t x, int16_t y, uint16_t c, uint16_t color, uint16_t bg, uint8_t size)`
 

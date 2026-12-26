@@ -99,5 +99,10 @@ def test_collision():
             print("Timed out waiting for display transfer.")
             break
 
+def run():
+    xs.switch_mode(xs.XMODE_GFXP)
+    test_collision()
+    xs.switch_mode(xs.XMODE_TEXT)
+    
+run()
 
-test_collision()

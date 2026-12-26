@@ -32,6 +32,7 @@ mp_obj_t altra_xserv_get_height(mp_obj_t self_in);
 mp_obj_t altra_xserv_get_rotation(mp_obj_t self_in);
 mp_obj_t altra_xserv_get_xmode(mp_obj_t self_in);
 mp_obj_t altra_xserv_set_xmode(mp_obj_t self_in, mp_obj_t value_in);
+mp_obj_t altra_xserv_switch_mode(mp_obj_t self_in, mp_obj_t value_in);
 void altra_xserv_attr(mp_obj_t self_in, qstr attr, mp_obj_t *dest);
 
 #if defined(__cplusplus)

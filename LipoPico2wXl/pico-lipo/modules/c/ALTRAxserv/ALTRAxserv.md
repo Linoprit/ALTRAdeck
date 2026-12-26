@@ -9,11 +9,11 @@ The user has to configure xserv, by providing an interface handler, the display 
 
 The `xserv` class is exposed by `altra.xserv`.
 
-- An independent process that is launched, preferably on the second core, via a Python function call.
+- In graphics modes, it launches a framebuffer-to-display worker, preferably on the second core.
 - It manages the initialization of the connected display.
 - It holds one or more framebuffers, where data to visualize is put in and manages the datatransfer to the display.
 - It has three modes:
-  - XMODE_TEXT: Takes input from a keyboard, connected to by I2C or bluetooth, and puts it to display. All system response is displayed also.
+  - XMODE_TEXT: Direct framebuffer mode with one active buffer and synchronous transfers.
   - XMODE_GFXT: Graphics mode with touch, slower framrate, that reads back the touch from the display. If display data and touch data is connected to the same SPI, the transfer speed is limited by the touch hardware, which is usually slower than the display SPI.
   - XMODE_GFXP: Performance graphics mode, i.e. for games. Optimized SPI speed for maximum throughput, to reach an average of 25 FPS.
 
@@ -86,14 +86,15 @@ Discussion: Do we need a special REPL-mode instead of TEXT?
 
 - `(fxbuf or None) await_transfer(timeout_ms)`  
   Waits for the published frame transfer to finish and returns the next render
-  framebuffer. Returns `None` on timeout. A zero timeout only checks whether
+  framebuffer (the same framebuffer in XMODE_TEXT). Returns `None` on timeout. A zero timeout only checks whether
   the transfer has completed; negative timeouts raise `ValueError`. If it
   times out, call `await_transfer()` again to keep waiting; do not publish
   another frame until the pending transfer completes.
 
 - `is_new_frame()`
-  Publish the completed render buffer and start its transfer. Call once after
-  drawing; then wait for the transfer with `await_transfer()`.
+  Publish the completed render buffer. Graphics modes queue its transfer;
+  XMODE_TEXT transfers synchronously. Call once after drawing; then wait for
+  the transfer with `await_transfer()`.
 
 - `write_data((bytes) data)` 
   Data to transmit. DataCommand line is high.
@@ -109,8 +110,10 @@ Discussion: Do we need a special REPL-mode instead of TEXT?
 - `end_transaction()`  
   Releases the displays spi. 
 
-- `switch_mode(xserv.mode mode)`  
-  Put xserv in a new display mode
+- `switch_mode(XMODE_ENUM mode)`  
+  Switches modes after the current frame transfer has completed. Switching
+  between text and graphics modes recreates the framebuffer(s), so reacquire
+  render-buffer references with `get_renderbuf()`. `XMODE_NONE` stops transfers.
 
 ## How it works
 
@@ -141,10 +144,11 @@ Each driver module must provide methods
 ```
 The filename and the classname have to be the same. In the xserv constructor it is provided as string. 
 
-After display initialization, xserv creates two `altra.fxbuf` framebuffers.
-For each published frame the worker sends the complete framebuffer after
-issuing the display's memory-write command (`0x2c`); drivers must configure
-the full-screen address window during initialization and rotation changes.
+After display initialization, xserv creates one `altra.fxbuf` framebuffer in
+XMODE_TEXT and two in graphics modes. For each published frame the display
+transfer sends the complete framebuffer after issuing the display's
+memory-write command (`0x2c`); drivers must configure the full-screen address
+window during initialization and rotation changes.
 
 
 
@@ -234,18 +238,25 @@ ToDo
 
 ### XMODE_TEXT Text mode
 
-- No collision detection is done
+- Xserv uses one framebuffer for both rendering and display state; it does not
+  allocate a second framebuffer or start the graphics worker.
+- Draw directly into `xserv.get_renderbuf()`. `xserv.is_new_frame()` sends the
+  complete framebuffer synchronously, and `xserv.await_transfer(timeout_ms)`
+  returns the same framebuffer for continued drawing.
+- No collision detection is performed in this mode. Use the framebuffer
+  directly rather than the collision-detecting canvas workflow.
+- Dupterm retains the most recent 255 characters of terminal output, including
+  output written while xserv is in a graphics mode. On its next write after
+  switching back to XMODE_TEXT, it reacquires the text framebuffer and redraws
+  the retained text and current input.
 
-
-ToDo  
-The REPL mode.  
-How to switch modes?  
-Which contents should we keep in REPL?
-
-
-
-
-
+For example:
+```python
+xs.switch_mode(xserv.XMODE_GFXP)
+run_game()
+xs.switch_mode(xserv.XMODE_TEXT)
+print("Back in the terminal")
+```
 
 ## Backlog
 

@@ -1,0 +1,14 @@
+Fonts taken from:
+
+https://www.dafont.com/bitmap.php
+- minecraft
+- mono_terminal (mono_terminal_cams_iia)
+
+
+https://github.com/adafruit/adafruit-gfx-library
+-
+
+
+https://github.com/Bodmer/TFT_espi
+- Font16
+

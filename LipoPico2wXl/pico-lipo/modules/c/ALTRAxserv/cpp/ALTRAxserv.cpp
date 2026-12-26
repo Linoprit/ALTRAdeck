@@ -129,16 +129,22 @@ static mp_obj_t xserv_new_fxbuf(mp_int_t width, mp_int_t height) {
 }
 
 static void xserv_set_buffers(xserv_obj_t *self, mp_int_t width,
-                              mp_int_t height) {
+                              mp_int_t height, mp_int_t mode) {
     mp_obj_t render_buf = xserv_new_fxbuf(width, height);
-    mp_obj_t display_buf = xserv_new_fxbuf(width, height);
+    mp_obj_t display_buf = render_buf;
     mp_buffer_info_t render_raw;
     mp_buffer_info_t display_raw;
     if (altra_fxbuf_get_buffer(render_buf, &render_raw,
-            MP_BUFFER_READ | MP_BUFFER_WRITE) != 0
-        || altra_fxbuf_get_buffer(display_buf, &display_raw,
             MP_BUFFER_READ | MP_BUFFER_WRITE) != 0) {
         mp_raise_TypeError(MP_ERROR_TEXT("xserv framebuffer is not writable"));
+    }
+    display_raw = render_raw;
+    if (mode != XMODE_TEXT) {
+        display_buf = xserv_new_fxbuf(width, height);
+        if (altra_fxbuf_get_buffer(display_buf, &display_raw,
+                MP_BUFFER_READ | MP_BUFFER_WRITE) != 0) {
+            mp_raise_TypeError(MP_ERROR_TEXT("xserv framebuffer is not writable"));
+        }
     }
     xserv_state_lock(self);
     self->render_buf = render_buf;
@@ -169,8 +175,10 @@ static void xserv_send_frame(xserv_obj_t *self, const uint8_t *data,
 
 static void xserv_complete_frame(xserv_obj_t *self) {
     xserv_state_lock(self);
-    std::swap(self->render_buf, self->display_buf);
-    std::swap(self->render_data, self->display_data);
+    if (self->xmode != XMODE_TEXT) {
+        std::swap(self->render_buf, self->display_buf);
+        std::swap(self->render_data, self->display_data);
+    }
     self->transfer_in_progress = false;
     self->transfer_complete = true;
     xserv_state_unlock(self);
@@ -285,7 +293,6 @@ static mp_int_t xserv_validate_mode(mp_obj_t mode_in) {
     return mode;
 }
 
-#if !MICROPY_PY_THREAD
 static void xserv_transfer_sync(xserv_obj_t *self) {
     xserv_state_lock(self);
     if (self->transfer_pending || self->transfer_in_progress
@@ -301,7 +308,6 @@ static void xserv_transfer_sync(xserv_obj_t *self) {
     xserv_send_frame(self, frame, length);
     xserv_complete_frame(self);
 }
-#endif
 
 } // namespace
 
@@ -408,7 +414,7 @@ mp_obj_t altra_xserv_startx(size_t n_args, const mp_obj_t *pos_args,
     bool worker_running = self->worker_running;
     bool running = self->running;
     xserv_state_unlock(self);
-    if (worker_running && running) {
+    if (running) {
         mp_raise_msg(&mp_type_RuntimeError, MP_ERROR_TEXT("xserv is already running"));
     }
     if (worker_running) {
@@ -438,9 +444,11 @@ mp_obj_t altra_xserv_startx(size_t n_args, const mp_obj_t *pos_args,
     if (width <= 0 || height <= 0 || width > UINT16_MAX || height > UINT16_MAX) {
         mp_raise_ValueError(MP_ERROR_TEXT("display dimensions must be in range 1..65535"));
     }
+    xserv_set_buffers(self, width, height, mode);
     self->xmode = mode;
-    xserv_set_buffers(self, width, height);
-    if (mode != XMODE_NONE) {
+    if (mode == XMODE_TEXT) {
+        self->running = true;
+    } else if (mode != XMODE_NONE) {
         xserv_start_worker(self);
     }
     return mp_const_none;
@@ -492,19 +500,23 @@ mp_obj_t altra_xserv_is_new_frame(mp_obj_t self_in) {
     if (self->xmode == XMODE_NONE) {
         mp_raise_msg(&mp_type_RuntimeError, MP_ERROR_TEXT("xserv is not running"));
     }
+    if (self->xmode == XMODE_TEXT) {
+        xserv_transfer_sync(self);
+    } else {
 #if MICROPY_PY_THREAD
-    xserv_state_lock(self);
-    if (self->transfer_pending || self->transfer_in_progress
-        || self->transfer_complete) {
+        xserv_state_lock(self);
+        if (self->transfer_pending || self->transfer_in_progress
+            || self->transfer_complete) {
+            xserv_state_unlock(self);
+            mp_raise_msg(&mp_type_RuntimeError,
+                MP_ERROR_TEXT("previous frame is not complete"));
+        }
+        self->transfer_pending = true;
         xserv_state_unlock(self);
-        mp_raise_msg(&mp_type_RuntimeError,
-            MP_ERROR_TEXT("previous frame is not complete"));
-    }
-    self->transfer_pending = true;
-    xserv_state_unlock(self);
 #else
-    xserv_transfer_sync(self);
+        xserv_transfer_sync(self);
 #endif
+    }
     return mp_const_none;
 }
 
@@ -660,7 +672,7 @@ mp_obj_t altra_xserv_set_rotation(mp_obj_t self_in, mp_obj_t rotation_in) {
         mp_raise_ValueError(MP_ERROR_TEXT("display dimensions must be in range 1..65535"));
     }
     self->rotation = rotation;
-    xserv_set_buffers(self, width, height);
+    xserv_set_buffers(self, width, height, self->xmode);
     return mp_const_none;
 }
 
@@ -697,26 +709,46 @@ mp_obj_t altra_xserv_get_xmode(mp_obj_t self_in) {
 mp_obj_t altra_xserv_set_xmode(mp_obj_t self_in, mp_obj_t value_in) {
     xserv_obj_t *self = xserv_from_obj(self_in);
     mp_int_t mode = xserv_validate_mode(value_in);
-    if (mode == XMODE_NONE) {
-        xserv_state_lock(self);
-        self->running = false;
-        xserv_state_unlock(self);
-    } else {
+    if (mode == self->xmode) {
+        return mp_const_none;
+    }
+
+    if (mode != XMODE_NONE) {
         xserv_require_started(self);
-        xserv_state_lock(self);
-        bool worker_running = self->worker_running;
-        bool running = self->running;
-        xserv_state_unlock(self);
-        if (worker_running && !running) {
-            xserv_wait_worker(self);
-            worker_running = false;
-        }
-        if (!worker_running) {
-            xserv_start_worker(self);
+    }
+    xserv_state_lock(self);
+    bool busy = self->transfer_pending || self->transfer_in_progress
+        || self->transfer_complete;
+    bool worker_running = self->worker_running;
+    if (!busy) {
+        self->running = false;
+    }
+    xserv_state_unlock(self);
+    if (busy) {
+        mp_raise_msg(&mp_type_RuntimeError,
+            MP_ERROR_TEXT("wait for the frame transfer before changing modes"));
+    }
+    if (worker_running) {
+        xserv_wait_worker(self);
+    }
+
+    if (mode != XMODE_NONE) {
+        bool single_buffer = self->render_buf == self->display_buf;
+        if ((mode == XMODE_TEXT) != single_buffer) {
+            xserv_set_buffers(self, self->width, self->height, mode);
         }
     }
     self->xmode = mode;
+    if (mode == XMODE_TEXT) {
+        self->running = true;
+    } else if (mode != XMODE_NONE) {
+        xserv_start_worker(self);
+    }
     return mp_const_none;
+}
+
+mp_obj_t altra_xserv_switch_mode(mp_obj_t self_in, mp_obj_t mode_in) {
+    return altra_xserv_set_xmode(self_in, mode_in);
 }
 
 void altra_xserv_attr(mp_obj_t self_in, qstr attr, mp_obj_t *dest) {
