@@ -24,5 +24,5 @@ xs = xserv(
 xs.startx(rotation=90, xmode=xserv.XMODE_TEXT)
 xs.backlight_on()
 
-# in Application 
+# To access xserv, you need to import it in your Application
 # from start_xserv import xs

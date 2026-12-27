@@ -2,7 +2,18 @@
 
 The ALTRAmodules are Micropython user-modules, written in C/CPP that are part of the ATRAdeck project.
 
-## Build mircorpython unix
+## Checkout MPY source, build the firmware
+```
+cd <your-project-dir>/ALTRAdeck/LipoPico2wXl
+git clone https://github.com/micropython/micropython.git
+cd micropython
+git checkout v1.29.0
+git submodule update --init --recursive 
+cd mpy-cross
+make
+```
+
+### Build mircorpython unix
 
 ```
 cd micropython/ports/unix
@@ -13,7 +24,7 @@ in dir py_unix:
 ../micropython/ports/unix/build-standard/micropython
 ```
 
-## Build raspberry pico 2
+### Build raspberry pico 2
 
 ```
 cd micropython/ports/rp2

@@ -1,4 +1,3 @@
-from py_rp2.run_dupterm import mdp
 import uio
 import os
 from micropython import const
@@ -215,10 +214,12 @@ class MyDupterm(uio.IOBase):
 		return lines, cursor_x, cursor_row
 
 	def _draw_cursor(self, x, y):
-		if 0 < y <= self.height and x < self.width:
+		cursor_height = 2
+		cursor_y = min(y, self.height - cursor_height)
+		if 0 <= x < self.width and 0 <= cursor_y:
 			cursor_width = min(self.char_width, self.width - x)
 			self.act_fxbuf.fill_rect(
-				x, y - 1, cursor_width, 1, self.foreground)
+				x, cursor_y, cursor_width, cursor_height, self.foreground)
 
 	def _refresh_renderbuf(self, renderbuf):
 		if renderbuf is not self.act_fxbuf:
