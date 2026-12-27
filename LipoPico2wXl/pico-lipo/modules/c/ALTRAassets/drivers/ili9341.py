@@ -34,6 +34,7 @@ class ili9341:
   PTLAR = const(0x30)  # Partial area
   VSCRDEF = const(0x33)  # Vertical scrolling definition
   MADCTL = const(0x36)  # Memory access control
+  MADCTL_BGR = const(0x08)  # Blue-Green-Red color order
   VSCRSADD = const(0x37)  # Vertical scrolling start address
   PIXFMT = const(0x3A)  # COLMOD: Pixel format set
   WRITE_DISPLAY_BRIGHTNESS = const(0x51)  # Brightness hardware dependent!
@@ -119,7 +120,7 @@ class ili9341:
 
   def set_rotation(self, rotation):
     xserv = self.xserv
-    self.rotation = self.MIRROR_ROTATE[False, rotation]
+    self.rotation = self.MIRROR_ROTATE[False, rotation] | self.MADCTL_BGR
     xserv.write_cmd(self.MADCTL, self.rotation)  # Memory access ctrl
     if rotation in (90, 270):
       self.width = self.DISPLAY_HEIGHT

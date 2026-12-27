@@ -180,8 +180,6 @@ in ALTRAassets are some scripts to convert different font formats to the ALTRA f
 - `convert_ttf.py`  
   python3 pico-lipo/modules/c/ALTRAassets/convert_ttf.py VCR_OSD_MONO_1.001.ttf --size 8 -o pico-lipo/modules/c/ALTRAassets/fonts/VcrOsdMono12.py
 
-  python3 convert_ttf.py ~/Downloads/VCR_OSD_MONO_1.001.ttf --size 14 -o ./fonts/vcr_osd_mono_14.py
-
 favourites: mono_terminal_10, pixeloperator_13
 
 ### The fxbuf image-data format
@@ -278,6 +276,7 @@ Imported by `altra.sprite`. A sprite represents a graphical object, that will be
 | scale        | -   | -   | float             | not implemented                              |
 | collis_group | x   | x   | integer           | Only objects with the same group can collide |
 | auto_anim    | x   | x   | bool              | not implemented                              |
+| visible      | x   | x   | bool              | whether the sprite is rendered and collides  |
 | fx_idx       | x   | x   | integer           | points to current fxbuf in fxset             |
 | fxset        | x   | x   | fxbufset          | points to a fxbufset                         |
 
@@ -306,6 +305,9 @@ character.
 
 - `set_z_coord(int layer)`
   the z-coordinate determines in which order the sprites are drawn to the fxbuf. Sprites with lower values are drawn first, so that they are overlaid by those with higher values.
+
+- `get_visible()` / `set_visible(bool)`
+  Gets or sets whether the sprite is rendered and included in collision detection. Sprites are visible by default.
 
 - `set_collis_box`
   set the collision-box polygon. This polygon must be convex and is used by Ent and Sta collision calculation. If no points are given, the object is ignored by these two methods.
@@ -363,6 +365,9 @@ It communicates with the xserv module, and negotiates the double buffer switchin
 - `get_count()`
   Returnes how many items are in the list of sprites
 
+- `have_collided(sprite1, sprite2, collision_result_list)`
+  Returns true if that sprite pair occurs in the result list, regardless of pair order.
+
 - `(bool) cycle(timeout_ms)`
   Renders the frame, updates enabled collision results, publishes the frame, and
   waits for the transfer. Returns `true` on success or `false` on timeout. After
@@ -406,13 +411,14 @@ Sprites fully outside the canvas are skipped; partially visible sprites are clip
 ## Collision Detection
 
 Collision checks only consider sprites with the same `collis_group`. The first stage, Axis Aligned Bounding Box Test, uses each selected fxbuf's width and height at the sprite's position to find candidate pairs. Touching AABBs are included.
+Sprites with `visible` set to false are skipped by rendering and all collision checks.
 
 `do_aabb_detection()` compares all sprite pairs and returns a list of `(sprite_a, sprite_b)` tuples whose AABBs overlap. `do_sat_detection(pairs)` and `do_ent_detection(pairs)` apply respectively the Separating Axis Theorem and Edge Normal (Half-Space) Test to candidate pairs, returning a list of intersecting sprite pairs. Touching polygons count as intersecting.
 
 The SAT and ENT detection use the `collis_box` polygon, stored in each fxbuf.
-A `collis_box` on the current fxbuf contains a convex polygon in counter-clockwise order, with points relative to the sprite position. An empty `collis_box` means that this fxbuf does not collide to any other object.
+A `collis_box` on the current fxbuf contains a convex polygon in counter-clockwise order, with points relative to the sprite position. An empty `collis_box` excludes the fxbuf from SAT and ENT checks; AABB and pixelwise checks are unaffected.
 
-This is useful, for example, when a ship is hit by a missile and the explosion animation is going on. Only the first fxbuf of the sprite, the unharmed ship has a non-empty `collis_box`. All other frames `collis_box` are empty. So, once the explosion animation has begun, other objects can pass through it.
+This is useful, for example, when a ship is hit by a missile and the explosion animation is going on. Only the first fxbuf of the sprite, the unharmed ship has a non-empty `collis_box`. All other frames `collis_box` are empty, so SAT and ENT no longer report collisions during the explosion.
 
 `do_pixelwise_detection(pairs)` checks overlapping fxbuf pixels and returns pairs for which both pixels are non-transparent. The latest result lists are available through `get_aabb_collisions()`, `get_sta_collisions()`, `get_ent_collisions()`, and `get_pixelwise_collisions()`. Calling a `do_*_detection()` method also updates the corresponding stored result.
 

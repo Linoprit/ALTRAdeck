@@ -28,6 +28,8 @@ def create_fxbufset_32():
                         "./fxbufs/Spaceship_32_02", 
                         "./fxbufs/Spaceship_32_03", 
                         "./fxbufs/Spaceship_32_04",
+                        "./fxbufs/Spaceship_32_05",
+                        "./fxbufs/Spaceship_32_06",
                         True)  ## swap endian
     return my_fxbufset
 

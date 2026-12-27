@@ -21,6 +21,8 @@ static MP_DEFINE_CONST_FUN_OBJ_1(altra_sprite_get_collis_group_obj, altra_sprite
 static MP_DEFINE_CONST_FUN_OBJ_2(altra_sprite_set_collis_group_obj, altra_sprite_set_collis_group);
 static MP_DEFINE_CONST_FUN_OBJ_1(altra_sprite_get_auto_anim_obj, altra_sprite_get_auto_anim);
 static MP_DEFINE_CONST_FUN_OBJ_2(altra_sprite_set_auto_anim_obj, altra_sprite_set_auto_anim);
+static MP_DEFINE_CONST_FUN_OBJ_1(altra_sprite_get_visible_obj, altra_sprite_get_visible);
+static MP_DEFINE_CONST_FUN_OBJ_2(altra_sprite_set_visible_obj, altra_sprite_set_visible);
 static MP_DEFINE_CONST_FUN_OBJ_1(altra_sprite_get_has_changed_obj, altra_sprite_get_has_changed);
 static MP_DEFINE_CONST_FUN_OBJ_2(altra_sprite_set_has_changed_obj, altra_sprite_set_has_changed);
 static MP_DEFINE_CONST_FUN_OBJ_1(altra_sprite_get_fx_idx_obj, altra_sprite_get_fx_idx);
@@ -55,6 +57,8 @@ static const mp_rom_map_elem_t altra_sprite_locals_table[] = {
     { MP_ROM_QSTR(MP_QSTR_set_collis_group), MP_ROM_PTR(&altra_sprite_set_collis_group_obj) },
     { MP_ROM_QSTR(MP_QSTR_get_auto_anim), MP_ROM_PTR(&altra_sprite_get_auto_anim_obj) },
     { MP_ROM_QSTR(MP_QSTR_set_auto_anim), MP_ROM_PTR(&altra_sprite_set_auto_anim_obj) },
+    { MP_ROM_QSTR(MP_QSTR_get_visible), MP_ROM_PTR(&altra_sprite_get_visible_obj) },
+    { MP_ROM_QSTR(MP_QSTR_set_visible), MP_ROM_PTR(&altra_sprite_set_visible_obj) },
     { MP_ROM_QSTR(MP_QSTR_get_has_changed), MP_ROM_PTR(&altra_sprite_get_has_changed_obj) },
     { MP_ROM_QSTR(MP_QSTR_set_has_changed), MP_ROM_PTR(&altra_sprite_set_has_changed_obj) },
     { MP_ROM_QSTR(MP_QSTR_get_fx_idx), MP_ROM_PTR(&altra_sprite_get_fx_idx_obj) },

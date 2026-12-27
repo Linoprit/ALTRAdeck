@@ -42,6 +42,7 @@ mp_obj_t altra_canvas_get_aabb_collisions(mp_obj_t self_in);
 mp_obj_t altra_canvas_get_sta_collisions(mp_obj_t self_in);
 mp_obj_t altra_canvas_get_ent_collisions(mp_obj_t self_in);
 mp_obj_t altra_canvas_get_pixelwise_collisions(mp_obj_t self_in);
+mp_obj_t altra_canvas_have_collided(size_t n_args, const mp_obj_t *args);
 mp_obj_t altra_canvas_render(mp_obj_t self_in);
 mp_obj_t altra_canvas_do_collision_detection(mp_obj_t self_in);
 mp_obj_t altra_canvas_await_transfer(mp_obj_t self_in, mp_obj_t timeout_in);

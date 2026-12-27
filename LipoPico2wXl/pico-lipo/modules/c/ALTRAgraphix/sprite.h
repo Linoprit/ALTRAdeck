@@ -16,6 +16,7 @@ typedef struct _altra_sprite_obj_t {
     mp_float_t scale;
     mp_int_t collis_group;
     bool auto_anim;
+    bool visible;
     bool has_changed;
     size_t fx_idx;
     mp_obj_t fxset;
@@ -52,6 +53,8 @@ ALTRA_SPRITE_METHOD(get_collis_group);
 ALTRA_SPRITE_SETTER(collis_group);
 ALTRA_SPRITE_METHOD(get_auto_anim);
 ALTRA_SPRITE_SETTER(auto_anim);
+ALTRA_SPRITE_METHOD(get_visible);
+ALTRA_SPRITE_SETTER(visible);
 ALTRA_SPRITE_METHOD(get_has_changed);
 ALTRA_SPRITE_SETTER(has_changed);
 ALTRA_SPRITE_METHOD(get_fx_idx);

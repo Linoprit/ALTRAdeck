@@ -67,9 +67,6 @@ typedef struct {
     size_t count;
     double x;
     double y;
-    size_t width;
-    size_t height;
-    bool is_bounds;
 } altra_collision_polygon_t;
 
 static void altra_canvas_get_sprite_bounds(const altra_sprite_obj_t *sprite,
@@ -111,8 +108,6 @@ static void altra_canvas_get_collision_polygon(const altra_sprite_obj_t *sprite,
     altra_canvas_get_sprite_bounds(sprite, &bounds);
     polygon->x = (double)bounds.x;
     polygon->y = (double)bounds.y;
-    polygon->width = bounds.width;
-    polygon->height = bounds.height;
 
     mp_obj_t collis_box = altra_fxbuf_get_collis_box(
         static_cast<const altra_fxbufset_obj_t *>(MP_OBJ_TO_PTR(sprite->fxset))
@@ -127,8 +122,7 @@ static void altra_canvas_get_collision_polygon(const altra_sprite_obj_t *sprite,
     mp_obj_get_array(points_obj, &count, &points);
     if (count == 0) {
         polygon->points = NULL;
-        polygon->count = 4;
-        polygon->is_bounds = true;
+        polygon->count = 0;
         return;
     }
     if (count < 3) {
@@ -137,35 +131,13 @@ static void altra_canvas_get_collision_polygon(const altra_sprite_obj_t *sprite,
 
     polygon->points = points;
     polygon->count = count;
-    polygon->is_bounds = false;
 }
 
 static void altra_canvas_polygon_point(const altra_collision_polygon_t *polygon,
     size_t index, double *x, double *y) {
-    if (polygon->is_bounds) {
-        switch (index) {
-            case 0:
-                *x = 0;
-                *y = 0;
-                break;
-            case 1:
-                *x = polygon->width;
-                *y = 0;
-                break;
-            case 2:
-                *x = polygon->width;
-                *y = polygon->height;
-                break;
-            default:
-                *x = 0;
-                *y = polygon->height;
-                break;
-        }
-    } else {
-        mp_obj_t point = polygon->points[index];
-        *x = mp_obj_get_int(mp_load_attr(point, MP_QSTR_x));
-        *y = mp_obj_get_int(mp_load_attr(point, MP_QSTR_y));
-    }
+    mp_obj_t point = polygon->points[index];
+    *x = mp_obj_get_int(mp_load_attr(point, MP_QSTR_x));
+    *y = mp_obj_get_int(mp_load_attr(point, MP_QSTR_y));
     *x += polygon->x;
     *y += polygon->y;
 }
@@ -200,6 +172,9 @@ mp_obj_t altra_canvas_do_aabb_detection(mp_obj_t self_in) {
         }
         const auto *first = static_cast<const altra_sprite_obj_t *>(
             MP_OBJ_TO_PTR(self->content[i]));
+        if (!first->visible) {
+            continue;
+        }
         altra_sprite_bounds_t first_bounds;
         altra_canvas_get_sprite_bounds(first, &first_bounds);
 
@@ -210,6 +185,7 @@ mp_obj_t altra_canvas_do_aabb_detection(mp_obj_t self_in) {
             const auto *second = static_cast<const altra_sprite_obj_t *>(
                 MP_OBJ_TO_PTR(self->content[j]));
             if (self->content[i] == self->content[j]
+                || !second->visible
                 || first->collis_group != second->collis_group) {
                 continue;
             }
@@ -243,6 +219,29 @@ static void altra_canvas_get_pair(mp_obj_t pair_obj, mp_obj_t *first_obj,
     *second_obj = items[1];
 }
 
+mp_obj_t altra_canvas_have_collided(size_t n_args, const mp_obj_t *args) {
+    (void)n_args;
+    mp_obj_t first_sprite = args[1];
+    mp_obj_t second_sprite = args[2];
+    if (!mp_obj_is_type(first_sprite, &mp_type_sprite)
+        || !mp_obj_is_type(second_sprite, &mp_type_sprite)) {
+        mp_raise_TypeError(MP_ERROR_TEXT("have_collided expects two sprites"));
+    }
+
+    size_t pair_count;
+    mp_obj_t *pairs;
+    mp_obj_get_array(args[3], &pair_count, &pairs);
+    for (size_t i = 0; i < pair_count; ++i) {
+        mp_obj_t pair_first, pair_second;
+        altra_canvas_get_pair(pairs[i], &pair_first, &pair_second);
+        if ((pair_first == first_sprite && pair_second == second_sprite)
+            || (pair_first == second_sprite && pair_second == first_sprite)) {
+            return mp_const_true;
+        }
+    }
+    return mp_const_false;
+}
+
 static mp_obj_t altra_canvas_filter_pairs(mp_obj_t pairs_in,
     altra_collision_test_t collision_test) {
     size_t count;
@@ -257,6 +256,8 @@ static mp_obj_t altra_canvas_filter_pairs(mp_obj_t pairs_in,
         const auto *second = static_cast<const altra_sprite_obj_t *>(
             MP_OBJ_TO_PTR(second_obj));
         if (first_obj != second_obj
+            && first->visible
+            && second->visible
             && first->collis_group == second->collis_group
             && collision_test(first, second)) {
             altra_canvas_add_pair(result, first_obj, second_obj);
@@ -311,6 +312,9 @@ static bool altra_canvas_sta_collision(const altra_sprite_obj_t *first,
     altra_collision_polygon_t first_polygon, second_polygon;
     altra_canvas_get_collision_polygon(first, &first_polygon);
     altra_canvas_get_collision_polygon(second, &second_polygon);
+    if (first_polygon.count == 0 || second_polygon.count == 0) {
+        return false;
+    }
     (void)altra_canvas_polygon_area2(&first_polygon);
     (void)altra_canvas_polygon_area2(&second_polygon);
     return altra_canvas_sta_axes_overlap(&first_polygon, &second_polygon)
@@ -346,6 +350,9 @@ static bool altra_canvas_ent_collision(const altra_sprite_obj_t *first,
     altra_collision_polygon_t first_polygon, second_polygon;
     altra_canvas_get_collision_polygon(first, &first_polygon);
     altra_canvas_get_collision_polygon(second, &second_polygon);
+    if (first_polygon.count == 0 || second_polygon.count == 0) {
+        return false;
+    }
     double first_area = altra_canvas_polygon_area2(&first_polygon);
     double second_area = altra_canvas_polygon_area2(&second_polygon);
     return !altra_canvas_ent_separated(&first_polygon, &second_polygon,
@@ -617,6 +624,9 @@ mp_obj_t altra_canvas_render(mp_obj_t self_in) {
     for (size_t i = 0; i < self->count; ++i) {
         const auto *sprite = static_cast<const altra_sprite_obj_t *>(
             MP_OBJ_TO_PTR(self->content[i]));
+        if (!sprite->visible) {
+            continue;
+        }
         const auto *fxset = static_cast<const altra_fxbufset_obj_t *>(
             MP_OBJ_TO_PTR(sprite->fxset));
         if (sprite->fx_idx >= fxset->count) {

@@ -63,6 +63,10 @@ pairs = canvas.do_aabb_detection()
 assert has_pair(pairs, first, second)
 assert not has_pair(pairs, first, far)
 assert not has_pair(pairs, first, other_group)
+assert canvas.have_collided(first, second, pairs)
+assert canvas.have_collided(second, first, pairs)
+assert not canvas.have_collided(first, far, pairs)
+assert not canvas.have_collided(first, second, [])
 
 first.set_collis_box(types.poly([
     types.point(0, 0), types.point(1, 0),
@@ -78,8 +82,18 @@ assert canvas.do_ent_detection(candidate) == []
 
 first.set_collis_box(types.poly([]))
 second.set_collis_box(types.poly([]))
-assert has_pair(canvas.do_sta_detection(candidate), first, second)
-assert has_pair(canvas.do_ent_detection(candidate), first, second)
+assert first.get_visible() is True
+first.set_visible(False)
+assert first.get_visible() is False
+assert not has_pair(canvas.do_aabb_detection(), first, second)
+assert canvas.do_sta_detection(candidate) == []
+assert canvas.do_ent_detection(candidate) == []
+assert canvas.do_pixelwise_detection(candidate) == []
+first.set_visible(True)
+assert first.get_visible() is True
+assert has_pair(canvas.do_aabb_detection(), first, second)
+assert canvas.do_sta_detection(candidate) == []
+assert canvas.do_ent_detection(candidate) == []
 assert has_pair(canvas.do_pixelwise_detection(candidate), first, second)
 
 second_image.fill(0)
@@ -122,7 +136,7 @@ right_box = types.poly([
     types.point(4, 4), types.point(3, 4),
 ])
 active_frames = altra.fxbufset()
-for box in (left_box, right_box):
+for box in (left_box, types.poly([])):
     image = altra.fxbuf.fxbuf(4, 4)
     image.set_collis_box(box)
     assert active_frames.add_fxbuf(image)
@@ -137,10 +151,21 @@ active_canvas.add_sprite(active_sprite)
 active_canvas.add_sprite(peer)
 active_pair = active_canvas.do_aabb_detection()
 assert has_pair(active_canvas.do_sta_detection(active_pair), active_sprite, peer)
+assert has_pair(active_canvas.do_ent_detection(active_pair), active_sprite, peer)
 active_sprite.set_fx_idx(1)
 assert not has_pair(
     active_canvas.do_sta_detection(active_pair), active_sprite, peer
 )
+assert not has_pair(
+    active_canvas.do_ent_detection(active_pair), active_sprite, peer
+)
+
+render_canvas = altra.canvas(4, 4, 0)
+render_sprite, _ = make_sprite(0, 0)
+render_sprite.set_visible(False)
+render_canvas.add_sprite(render_sprite)
+render_canvas.render()
+assert not any(render_canvas.get_fxbuf().get_raw())
 
 save_path = "collision_test_frame"
 try:
@@ -173,8 +198,8 @@ assert canvas.enable_aabb and canvas.enable_sta
 assert canvas.enable_ent and canvas.enable_pixelwise
 canvas.render()
 assert has_pair(canvas.get_aabb_collisions(), first, second)
-assert has_pair(canvas.get_sta_collisions(), first, second)
-assert has_pair(canvas.get_ent_collisions(), first, second)
+assert canvas.get_sta_collisions() == []
+assert canvas.get_ent_collisions() == []
 assert canvas.get_pixelwise_collisions() == []
 canvas.transfer_done()
 assert canvas.cycle(0) is not False

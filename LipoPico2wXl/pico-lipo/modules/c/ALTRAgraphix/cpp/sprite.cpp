@@ -65,6 +65,7 @@ mp_obj_t altra_sprite_make_new(const mp_obj_type_t *type, size_t n_args,
     self->scale = 1;
     self->collis_group = 0;
     self->auto_anim = false;
+    self->visible = true;
     self->has_changed = false;
     self->fx_idx = 0;
     self->fxset = args[0];
@@ -190,6 +191,17 @@ mp_obj_t altra_sprite_get_auto_anim(mp_obj_t self_in) {
 
 mp_obj_t altra_sprite_set_auto_anim(mp_obj_t self_in, mp_obj_t value_in) {
     altra_sprite_from_obj(self_in)->auto_anim = mp_obj_is_true(value_in);
+    return mp_const_none;
+}
+
+mp_obj_t altra_sprite_get_visible(mp_obj_t self_in) {
+    return mp_obj_new_bool(altra_sprite_from_obj(self_in)->visible);
+}
+
+mp_obj_t altra_sprite_set_visible(mp_obj_t self_in, mp_obj_t value_in) {
+    altra_sprite_obj_t *self = altra_sprite_from_obj(self_in);
+    self->visible = mp_obj_is_true(value_in);
+    self->has_changed = true;
     return mp_const_none;
 }
 
