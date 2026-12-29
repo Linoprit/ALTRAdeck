@@ -23,7 +23,7 @@ static MP_DEFINE_CONST_FUN_OBJ_1(altra_canvas_do_collision_detection_obj,
     altra_canvas_do_collision_detection);
 static MP_DEFINE_CONST_FUN_OBJ_2(altra_canvas_await_transfer_obj,
     altra_canvas_await_transfer);
-static MP_DEFINE_CONST_FUN_OBJ_1(altra_canvas_do_aabb_detection_obj,
+static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(altra_canvas_do_aabb_detection_obj, 1, 3,
     altra_canvas_do_aabb_detection);
 static MP_DEFINE_CONST_FUN_OBJ_2(altra_canvas_do_sta_detection_obj,
     altra_canvas_do_sta_detection);

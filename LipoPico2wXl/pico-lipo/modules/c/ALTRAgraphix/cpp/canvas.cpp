@@ -161,40 +161,103 @@ static void altra_canvas_add_pair(mp_obj_t result, mp_obj_t first, mp_obj_t seco
     mp_obj_list_append(result, mp_obj_new_tuple(MP_ARRAY_SIZE(pair), pair));
 }
 
-mp_obj_t altra_canvas_do_aabb_detection(mp_obj_t self_in) {
+mp_obj_t altra_canvas_do_aabb_detection(size_t n_args, const mp_obj_t *args) {
+    mp_obj_t self_in = args[0];
     altra_canvas_obj_t *self = altra_canvas_from_obj(self_in);
     altra_canvas_sync(self);
     mp_obj_t result = mp_obj_new_list(0, NULL);
 
-    for (size_t i = 0; i < self->count; ++i) {
-        if (!mp_obj_is_type(self->content[i], &mp_type_sprite)) {
-            mp_raise_TypeError(MP_ERROR_TEXT("canvas content must contain sprites"));
-        }
-        const auto *first = static_cast<const altra_sprite_obj_t *>(
-            MP_OBJ_TO_PTR(self->content[i]));
-        if (!first->visible) {
-            continue;
-        }
-        altra_sprite_bounds_t first_bounds;
-        altra_canvas_get_sprite_bounds(first, &first_bounds);
-
-        for (size_t j = i + 1; j < self->count; ++j) {
-            if (!mp_obj_is_type(self->content[j], &mp_type_sprite)) {
+    if (n_args == 1) {
+        for (size_t i = 0; i < self->count; ++i) {
+            if (!mp_obj_is_type(self->content[i], &mp_type_sprite)) {
                 mp_raise_TypeError(MP_ERROR_TEXT("canvas content must contain sprites"));
             }
-            const auto *second = static_cast<const altra_sprite_obj_t *>(
-                MP_OBJ_TO_PTR(self->content[j]));
-            if (self->content[i] == self->content[j]
-                || !second->visible
-                || first->collis_group != second->collis_group) {
+            const auto *first = static_cast<const altra_sprite_obj_t *>(
+                MP_OBJ_TO_PTR(self->content[i]));
+            if (!first->visible) {
                 continue;
             }
-            altra_sprite_bounds_t second_bounds;
-            altra_canvas_get_sprite_bounds(second, &second_bounds);
-            if (altra_canvas_bounds_overlap(&first_bounds, &second_bounds)) {
-                altra_canvas_add_pair(result, self->content[i], self->content[j]);
+            altra_sprite_bounds_t first_bounds;
+            altra_canvas_get_sprite_bounds(first, &first_bounds);
+
+            for (size_t j = i + 1; j < self->count; ++j) {
+                if (!mp_obj_is_type(self->content[j], &mp_type_sprite)) {
+                    mp_raise_TypeError(MP_ERROR_TEXT("canvas content must contain sprites"));
+                }
+                const auto *second = static_cast<const altra_sprite_obj_t *>(
+                    MP_OBJ_TO_PTR(self->content[j]));
+                if (self->content[i] == self->content[j]
+                    || !second->visible
+                    || (first->is_static && second->is_static)
+                    || first->collis_group != second->collis_group) {
+                    continue;
+                }
+                altra_sprite_bounds_t second_bounds;
+                altra_canvas_get_sprite_bounds(second, &second_bounds);
+                if (altra_canvas_bounds_overlap(&first_bounds, &second_bounds)) {
+                    altra_canvas_add_pair(result, self->content[i], self->content[j]);
+                }
             }
         }
+    } else if (n_args == 3
+        && mp_obj_is_type(args[1], &mp_type_sprite)
+        && mp_obj_is_type(args[2], &mp_type_sprite)) {
+        const auto *first = static_cast<const altra_sprite_obj_t *>(
+            MP_OBJ_TO_PTR(args[1]));
+        const auto *second = static_cast<const altra_sprite_obj_t *>(
+            MP_OBJ_TO_PTR(args[2]));
+        if (args[1] != args[2]
+            && first->visible
+            && second->visible
+            && !(first->is_static && second->is_static)
+            && first->collis_group == second->collis_group) {
+            altra_sprite_bounds_t first_bounds;
+            altra_sprite_bounds_t second_bounds;
+            altra_canvas_get_sprite_bounds(first, &first_bounds);
+            altra_canvas_get_sprite_bounds(second, &second_bounds);
+            if (altra_canvas_bounds_overlap(&first_bounds, &second_bounds)) {
+                altra_canvas_add_pair(result, args[1], args[2]);
+            }
+        }
+    } else if (n_args == 3) {
+        mp_int_t group_1 = mp_obj_get_int(args[1]);
+        mp_int_t group_2 = mp_obj_get_int(args[2]);
+        for (size_t i = 0; i < self->count; ++i) {
+            if (!mp_obj_is_type(self->content[i], &mp_type_sprite)) {
+                mp_raise_TypeError(MP_ERROR_TEXT("canvas content must contain sprites"));
+            }
+            const auto *first = static_cast<const altra_sprite_obj_t *>(
+                MP_OBJ_TO_PTR(self->content[i]));
+            if (!first->visible || first->object_group != group_1) {
+                continue;
+            }
+            altra_sprite_bounds_t first_bounds;
+            altra_canvas_get_sprite_bounds(first, &first_bounds);
+
+            for (size_t j = 0; j < self->count; ++j) {
+                if (!mp_obj_is_type(self->content[j], &mp_type_sprite)) {
+                    mp_raise_TypeError(MP_ERROR_TEXT("canvas content must contain sprites"));
+                }
+                const auto *second = static_cast<const altra_sprite_obj_t *>(
+                    MP_OBJ_TO_PTR(self->content[j]));
+                if (self->content[i] == self->content[j]
+                    || !second->visible
+                    || second->object_group != group_2
+                    || first->object_group == second->object_group
+                    || (first->is_static && second->is_static)
+                    || first->collis_group != second->collis_group) {
+                    continue;
+                }
+                altra_sprite_bounds_t second_bounds;
+                altra_canvas_get_sprite_bounds(second, &second_bounds);
+                if (altra_canvas_bounds_overlap(&first_bounds, &second_bounds)) {
+                    altra_canvas_add_pair(result, self->content[i], self->content[j]);
+                }
+            }
+        }
+    } else {
+        mp_raise_TypeError(MP_ERROR_TEXT(
+            "do_aabb_detection expects no arguments, two groups, or two sprites"));
     }
     self->aabb_collision = result;
     return result;
@@ -650,7 +713,8 @@ mp_obj_t altra_canvas_do_collision_detection(mp_obj_t self_in) {
     self->ent_collision = mp_obj_new_list(0, NULL);
     self->pixelwise_collision = mp_obj_new_list(0, NULL);
     if (self->enable_aabb) {
-        mp_obj_t pairs = altra_canvas_do_aabb_detection(self_in);
+        mp_obj_t pair_args[] = { self_in };
+        mp_obj_t pairs = altra_canvas_do_aabb_detection(1, pair_args);
         if (self->enable_sta) {
             altra_canvas_do_sta_detection(self_in, pairs);
         }

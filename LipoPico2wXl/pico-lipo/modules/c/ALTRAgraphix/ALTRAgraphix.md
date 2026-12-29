@@ -266,19 +266,21 @@ Imported by `altra.sprite`. A sprite represents a graphical object, that will be
 
 ### Attributes
 
-| Name         | get | set | Type              | Description                                  |
-| ------------ | --- | --- | ----------------- | -------------------------------------------- |
-| id           | x   | -   | uint              | sprite id, generated at object construction  |
-| name         | x   | x   | 16-byte bytearray | name of the sprite, initially empty          |
-| pos          | x   | x   | altra.types.point | Position                                     |
-| z_coord      | x   | x   | integer           | higher values are drawn above lower ones.    |
-| rotation     | -   | -   | float             | not implemented                              |
-| scale        | -   | -   | float             | not implemented                              |
-| collis_group | x   | x   | integer           | Only objects with the same group can collide |
-| auto_anim    | x   | x   | bool              | not implemented                              |
-| visible      | x   | x   | bool              | whether the sprite is rendered and collides  |
-| fx_idx       | x   | x   | integer           | points to current fxbuf in fxset             |
-| fxset        | x   | x   | fxbufset          | points to a fxbufset                         |
+| Name         | get | set | Type              | Description                                                                           |
+| ------------ | --- | --- | ----------------- | ------------------------------------------------------------------------------------- |
+| id           | x   | -   | uint              | sprite id, generated at object construction                                           |
+| name         | x   | x   | 16-byte bytearray | name of the sprite, initially empty                                                   |
+| pos          | x   | x   | altra.types.point | Position                                                                              |
+| z_coord      | x   | x   | integer           | higher values are drawn above lower ones.                                             |
+| rotation     | -   | -   | float             | not implemented                                                                       |
+| scale        | -   | -   | float             | not implemented                                                                       |
+| anim_active  | x   | x   | bool              | No effect. Use it as marker that an anim runs.                                        |
+| collis_group | x   | x   | integer           | Only objects within the same group can collide                                          |
+| object_group | x   | x   | integer           | Selects sprites for grouped AABB detection                                              |
+| static       | x   | x   | bool              | Marks a sprite that doesn't move.<br> Static objects cannot collide with one another. |
+| visible      | x   | x   | bool              | whether the sprite is rendered and collides                                           |
+| fx_idx       | x   | x   | integer           | points to current fxbuf in fxset                                                      |
+| fxset        | x   | x   | fxbufset          | points to a fxbufset                                                                  |
 
 ### Methods
 
@@ -288,7 +290,7 @@ Imported by `altra.sprite`. A sprite represents a graphical object, that will be
   ```python
   my_sprite = altra.sprite(fxbufset)
   ```
-  Initial values: id is unique and auto-generated; pos is point(0, 0), z_coord, rotation, collis_group and fx_idx are zero, scale is 1.0, auto_anim is false. The sprite has no collision polygon of its own: `get_collis_box()` and `set_collis_box(value)` access the polygon on its current fxbuf. Changing `fx_idx` selects that fxbuf's polygon.
+  Initial values: id is unique and auto-generated; pos is point(0, 0), z_coord, rotation, collis_group, object_group and fx_idx are zero, scale is 1.0, anim_active is false, static is false. The sprite has no collision polygon of its own: `get_collis_box()` and `set_collis_box(value)` access the polygon on its current fxbuf. Changing `fx_idx` selects that fxbuf's polygon.
 
 - get_name()`
   returns the stored name as a string.
@@ -308,6 +310,12 @@ character.
 
 - `get_visible()` / `set_visible(bool)`
   Gets or sets whether the sprite is rendered and included in collision detection. Sprites are visible by default.
+
+- `get_static()` / `set_static(bool)`
+  Marks whether the sprite is static and does not move. Static sprites are not reported as colliding with other static sprites by AABB detection. Sprites are non-static by default.
+
+- `get_object_group()` / `set_object_group(int)`
+  Gets or sets the integer object group used by grouped AABB detection. The default is zero.
 
 - `set_collis_box`
   set the collision-box polygon. This polygon must be convex and is used by Ent and Sta collision calculation. If no points are given, the object is ignored by these two methods.
@@ -365,6 +373,21 @@ It communicates with the xserv module, and negotiates the double buffer switchin
 - `get_count()`
   Returnes how many items are in the list of sprites
 
+- `do_aabb_detection()`
+  Tests all sprite pairs on the canvas for AABB overlap. This is the cyclic
+  detection path and ignores `object_group`.
+
+- `do_aabb_detection(group_1, group_2)`
+  Tests sprites with `object_group == group_1` against sprites with
+  `object_group == group_2`. Sprites within the same object group are not tested
+  against one another. Candidate pairs must have matching `collis_group` and
+  cannot both be static.
+
+- `do_aabb_detection(sprite_1, sprite_2)`
+  Tests the two sprites directly and returns a list containing their pair when
+  their AABBs overlap, or an empty list otherwise. The sprites must be visible,
+  have matching `collis_group`, and cannot both be static.
+
 - `have_collided(sprite1, sprite2, collision_result_list)`
   Returns true if that sprite pair occurs in the result list, regardless of pair order.
 
@@ -411,7 +434,9 @@ Sprites fully outside the canvas are skipped; partially visible sprites are clip
 ## Collision Detection
 
 Collision checks only consider sprites with the same `collis_group`. The first stage, Axis Aligned Bounding Box Test, uses each selected fxbuf's width and height at the sprite's position to find candidate pairs. Touching AABBs are included.
+When both sprites have `static` set to true, their AABB pair is skipped.
 Sprites with `visible` set to false are skipped by rendering and all collision checks.
+The cyclic no-argument `do_aabb_detection()` ignores `object_group`. Explicit `do_aabb_detection(group_1, group_2)` tests only cross-object-group candidates.
 
 `do_aabb_detection()` compares all sprite pairs and returns a list of `(sprite_a, sprite_b)` tuples whose AABBs overlap. `do_sat_detection(pairs)` and `do_ent_detection(pairs)` apply respectively the Separating Axis Theorem and Edge Normal (Half-Space) Test to candidate pairs, returning a list of intersecting sprite pairs. Touching polygons count as intersecting.
 

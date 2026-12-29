@@ -68,6 +68,27 @@ assert canvas.have_collided(second, first, pairs)
 assert not canvas.have_collided(first, far, pairs)
 assert not canvas.have_collided(first, second, [])
 
+assert has_pair(canvas.do_aabb_detection(first, second), first, second)
+assert canvas.do_aabb_detection(first, far) == []
+assert canvas.do_aabb_detection(first, other_group) == []
+second.set_static(True)
+assert has_pair(canvas.do_aabb_detection(first, second), first, second)
+first.set_static(True)
+assert canvas.do_aabb_detection(first, second) == []
+first.set_static(False)
+second.set_static(False)
+
+assert first.get_object_group() == 0
+first.set_object_group(1)
+second.set_object_group(2)
+far.set_object_group(1)
+other_group.set_object_group(2)
+assert first.get_object_group() == 1
+grouped = canvas.do_aabb_detection(1, 2)
+assert has_pair(grouped, first, second)
+assert not has_pair(grouped, first, far)
+assert not has_pair(grouped, first, other_group)
+
 first.set_collis_box(types.poly([
     types.point(0, 0), types.point(1, 0),
     types.point(1, 4), types.point(0, 4),

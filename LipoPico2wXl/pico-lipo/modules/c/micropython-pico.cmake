@@ -12,3 +12,4 @@ include(${CMAKE_CURRENT_LIST_DIR}/cppmem/micropython.cmake)
 
 include(${CMAKE_CURRENT_LIST_DIR}/ALTRAxserv/micropython.cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/ALTRAgraphix/micropython.cmake)
+include(${CMAKE_CURRENT_LIST_DIR}/ALTRAcontrols/micropython.cmake)

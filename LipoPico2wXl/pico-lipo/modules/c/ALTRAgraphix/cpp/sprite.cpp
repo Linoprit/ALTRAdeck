@@ -64,7 +64,9 @@ mp_obj_t altra_sprite_make_new(const mp_obj_type_t *type, size_t n_args,
     self->rotation = 0;
     self->scale = 1;
     self->collis_group = 0;
-    self->auto_anim = false;
+    self->object_group = 0;
+    self->anim_active = false;
+    self->is_static = false;
     self->visible = true;
     self->has_changed = false;
     self->fx_idx = 0;
@@ -185,12 +187,30 @@ mp_obj_t altra_sprite_set_collis_group(mp_obj_t self_in, mp_obj_t value_in) {
     return mp_const_none;
 }
 
-mp_obj_t altra_sprite_get_auto_anim(mp_obj_t self_in) {
-    return mp_obj_new_bool(altra_sprite_from_obj(self_in)->auto_anim);
+mp_obj_t altra_sprite_get_object_group(mp_obj_t self_in) {
+    return mp_obj_new_int(altra_sprite_from_obj(self_in)->object_group);
 }
 
-mp_obj_t altra_sprite_set_auto_anim(mp_obj_t self_in, mp_obj_t value_in) {
-    altra_sprite_from_obj(self_in)->auto_anim = mp_obj_is_true(value_in);
+mp_obj_t altra_sprite_set_object_group(mp_obj_t self_in, mp_obj_t value_in) {
+    altra_sprite_from_obj(self_in)->object_group = mp_obj_get_int(value_in);
+    return mp_const_none;
+}
+
+mp_obj_t altra_sprite_get_anim_active(mp_obj_t self_in) {
+    return mp_obj_new_bool(altra_sprite_from_obj(self_in)->anim_active);
+}
+
+mp_obj_t altra_sprite_set_anim_active(mp_obj_t self_in, mp_obj_t value_in) {
+    altra_sprite_from_obj(self_in)->anim_active = mp_obj_is_true(value_in);
+    return mp_const_none;
+}
+
+mp_obj_t altra_sprite_get_static(mp_obj_t self_in) {
+    return mp_obj_new_bool(altra_sprite_from_obj(self_in)->is_static);
+}
+
+mp_obj_t altra_sprite_set_static(mp_obj_t self_in, mp_obj_t value_in) {
+    altra_sprite_from_obj(self_in)->is_static = mp_obj_is_true(value_in);
     return mp_const_none;
 }
 

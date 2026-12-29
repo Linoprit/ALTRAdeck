@@ -58,16 +58,16 @@ def test_anim():
 
     if my_canvas.have_collided(bullet, ship, ent_collisions):
       print("collision detected")
-      ship.set_auto_anim(True)
+      ship.set_anim_active(True)
         
 
-    if ship.get_auto_anim():
+    if ship.get_anim_active():
         if ticks_ms() >= anim_next_frame:
           print(f"inc_fx_idx {ticks_ms()} / {anim_next_frame}")   
           ship.inc_fx_idx()
           anim_next_frame = ticks_ms() + 200
         if ship.get_fx_idx() >= 5:
-            ship.set_auto_anim(False)
+            ship.set_anim_active(False)
             ship.set_visible(False)
 
 
